@@ -10,22 +10,32 @@ import { Button } from "~/components/ui/button"
 import { api, errorText } from "~/lib/api"
 import { queryKeys } from "~/lib/query"
 import { siteMeta } from "~/lib/seo"
-import type { Endpoint } from "~/lib/types"
+import { useConnections } from "~/lib/hooks/use-connections"
+import type { DataSource, Endpoint } from "~/lib/types"
 import { EndpointDialog } from "./components/endpoint-dialog"
 import { EndpointTable } from "./components/endpoint-table"
-import { SourcesDialog } from "./components/sources-dialog"
+import { SourceDialog } from "./components/source-dialog"
 
 export const meta: Route.MetaFunction = () => siteMeta("API 端点")
 
 export default function EndpointsPage() {
   const queryClient = useQueryClient()
-  const { data: endpoints, isPending, isError, refetch } = useQuery({
+  const {
+    data: endpoints,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: queryKeys.endpoints,
     queryFn: () => api.get<Endpoint[]>("/api/admin/endpoints"),
   })
 
   const [editing, setEditing] = useState<Endpoint | "new" | null>(null)
-  const [sourcesOf, setSourcesOf] = useState<number | null>(null)
+  const [sourceTarget, setSourceTarget] = useState<{
+    endpoint: Endpoint
+    source: DataSource | null
+  } | null>(null)
+  const connections = useConnections()
   const [deleting, setDeleting] = useState<Endpoint | null>(null)
 
   const remove = useMutation({
@@ -38,13 +48,11 @@ export default function EndpointsPage() {
     onError: (e) => toast.error(errorText(e)),
   })
 
-  const sourcesEndpoint = endpoints?.find((e) => e.id === sourcesOf) ?? null
-
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="API 端点"
-        description="拖动左侧手柄调整首页展示顺序"
+        description="点击行展开数据源，开关与相册 ID / 目录可直接修改；拖动左侧手柄调整首页顺序"
         actions={
           <Button onClick={() => setEditing("new")}>
             <Plus />
@@ -57,9 +65,12 @@ export default function EndpointsPage() {
         loading={isPending}
         error={isError}
         onRetry={() => refetch()}
+        connections={connections.data ?? []}
         onEdit={setEditing}
-        onSources={(e) => setSourcesOf(e.id)}
         onDelete={setDeleting}
+        onEditSource={(endpoint, source) =>
+          setSourceTarget({ endpoint, source })
+        }
       />
 
       <EndpointDialog
@@ -67,18 +78,18 @@ export default function EndpointsPage() {
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
       />
-      <SourcesDialog
-        endpoint={sourcesEndpoint}
+      <SourceDialog
+        target={sourceTarget}
         endpoints={endpoints ?? []}
-        open={sourcesEndpoint !== null}
-        onOpenChange={(open) => !open && setSourcesOf(null)}
+        onClose={() => setSourceTarget(null)}
       />
       <ConfirmDialog
         open={deleting !== null}
         title="删除端点"
         description={
           <>
-            确定删除「{deleting?.name}」吗？该端点下的数据源与专属替换规则会一并删除，且无法恢复。
+            确定删除「{deleting?.name}
+            」吗？该端点下的数据源与专属替换规则会一并删除，且无法恢复。
           </>
         }
         pending={remove.isPending}

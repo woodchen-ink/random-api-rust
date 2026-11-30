@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod call_stats;
 pub mod catalog;
+pub mod connections;
 pub mod domain_stats;
 pub mod endpoints;
 pub mod error;

@@ -6,6 +6,7 @@ export default [
     layout("routes/admin/layout.tsx", [
       index("routes/admin/endpoints/route.tsx"),
       route("rules", "routes/admin/rules/route.tsx"),
+      route("connections", "routes/admin/connections/route.tsx"),
       route("home", "routes/admin/home-config.tsx"),
       route("stats", "routes/admin/stats/route.tsx"),
     ]),

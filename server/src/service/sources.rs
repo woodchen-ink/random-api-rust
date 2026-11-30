@@ -2,9 +2,9 @@
 
 use serde::Deserialize;
 
-use super::Services;
 use super::error::{ServiceError, ServiceResult};
 use super::preloader;
+use super::{Services, connections};
 use crate::model::{
     ApiConfig, DataSourceRow, EndpointRefConfig, LankongConfig, S3Config, SourceType,
 };
@@ -28,7 +28,8 @@ fn default_true() -> bool {
 
 const SELECT: &str = "SELECT id, endpoint_id, name, type, config, is_active, last_sync, created_at, updated_at FROM data_sources";
 
-fn validate(input: &SourceInput) -> ServiceResult<(String, SourceType)> {
+/// 校验输入并解析出最终入库的 config (引用对接配置时已合并连接字段)
+async fn prepare(s: &Services, input: &SourceInput) -> ServiceResult<(String, SourceType, String)> {
     let name = input.name.trim().to_owned();
     if name.is_empty() {
         return Err(ServiceError::Invalid("name is required"));
@@ -38,11 +39,17 @@ fn validate(input: &SourceInput) -> ServiceResult<(String, SourceType)> {
     if input.config.trim().is_empty() {
         return Err(ServiceError::Invalid("config is required"));
     }
+    let config = connections::resolve_source_config(s, kind, &input.config).await?;
+    validate_config(kind, &config)?;
+    Ok((name, kind, config))
+}
+
+fn validate_config(kind: SourceType, config: &str) -> ServiceResult<()> {
     let bad = |_| ServiceError::Invalid("config does not match data source type");
     match kind {
         SourceType::Manual => {}
         SourceType::Lankong => {
-            let c: LankongConfig = serde_json::from_str(&input.config).map_err(bad)?;
+            let c: LankongConfig = serde_json::from_str(config).map_err(bad)?;
             if c.api_token.trim().is_empty() || c.album_ids.is_empty() {
                 return Err(ServiceError::Invalid(
                     "lankong config requires api_token and album_ids",
@@ -50,13 +57,13 @@ fn validate(input: &SourceInput) -> ServiceResult<(String, SourceType)> {
             }
         }
         SourceType::ApiGet | SourceType::ApiPost => {
-            let c: ApiConfig = serde_json::from_str(&input.config).map_err(bad)?;
+            let c: ApiConfig = serde_json::from_str(config).map_err(bad)?;
             if !c.url.starts_with("http://") && !c.url.starts_with("https://") {
                 return Err(ServiceError::Invalid("api config requires an http(s) url"));
             }
         }
         SourceType::Endpoint => {
-            let c: EndpointRefConfig = serde_json::from_str(&input.config).map_err(bad)?;
+            let c: EndpointRefConfig = serde_json::from_str(config).map_err(bad)?;
             if c.endpoint_ids.is_empty() {
                 return Err(ServiceError::Invalid(
                     "endpoint config requires endpoint_ids",
@@ -64,7 +71,7 @@ fn validate(input: &SourceInput) -> ServiceResult<(String, SourceType)> {
             }
         }
         SourceType::S3 => {
-            let c: S3Config = serde_json::from_str(&input.config).map_err(bad)?;
+            let c: S3Config = serde_json::from_str(config).map_err(bad)?;
             if c.endpoint.trim().is_empty() || c.bucket_name.trim().is_empty() {
                 return Err(ServiceError::Invalid(
                     "s3 config requires endpoint and bucket_name",
@@ -72,7 +79,7 @@ fn validate(input: &SourceInput) -> ServiceResult<(String, SourceType)> {
             }
         }
     }
-    Ok((name, kind))
+    Ok(())
 }
 
 pub async fn list_for_endpoint(
@@ -100,7 +107,7 @@ pub async fn create(
     endpoint_id: i64,
     input: SourceInput,
 ) -> ServiceResult<DataSourceRow> {
-    let (name, kind) = validate(&input)?;
+    let (name, kind, config) = prepare(s, &input).await?;
     super::endpoints::get(s, endpoint_id).await?;
     let now = dbtime::now();
     let id: i64 = sqlx::query_scalar(
@@ -110,25 +117,25 @@ pub async fn create(
     .bind(endpoint_id)
     .bind(&name)
     .bind(kind.as_str())
-    .bind(&input.config)
+    .bind(&config)
     .bind(input.is_active)
     .bind(&now)
     .bind(&now)
     .fetch_one(&s.db)
     .await?;
-    after_change(s, id, kind, &input.config, input.is_active).await?;
+    after_change(s, id, kind, &config, input.is_active).await?;
     get(s, id).await
 }
 
 pub async fn update(s: &Services, id: i64, input: SourceInput) -> ServiceResult<DataSourceRow> {
-    let (name, kind) = validate(&input)?;
+    let (name, kind, config) = prepare(s, &input).await?;
     let n = sqlx::query(
         "UPDATE data_sources SET name = ?, type = ?, config = ?, is_active = ?, updated_at = ?
          WHERE id = ? AND deleted_at IS NULL",
     )
     .bind(&name)
     .bind(kind.as_str())
-    .bind(&input.config)
+    .bind(&config)
     .bind(input.is_active)
     .bind(dbtime::now())
     .bind(id)
@@ -138,7 +145,7 @@ pub async fn update(s: &Services, id: i64, input: SourceInput) -> ServiceResult<
     if n == 0 {
         return Err(ServiceError::NotFound("data source not found"));
     }
-    after_change(s, id, kind, &input.config, input.is_active).await?;
+    after_change(s, id, kind, &config, input.is_active).await?;
     get(s, id).await
 }
 

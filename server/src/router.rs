@@ -9,7 +9,8 @@ use rust_web_utils::resputil;
 
 use crate::handler::error::code;
 use crate::handler::{
-    AppState, admin_config, admin_endpoints, admin_rules, admin_stats, auth, public, random,
+    AppState, admin_config, admin_connections, admin_endpoints, admin_rules, admin_stats, auth,
+    public, random,
 };
 use crate::middleware::auth::require_admin;
 use crate::middleware::rate_limit::limit_api;
@@ -47,6 +48,15 @@ pub fn build(state: AppState) -> Router {
         .route(
             "/url-replace-rules/{id}",
             put(admin_rules::update).delete(admin_rules::delete),
+        )
+        .route(
+            "/connections",
+            get(admin_connections::list).post(admin_connections::create),
+        )
+        .route("/connections/import", post(admin_connections::import))
+        .route(
+            "/connections/{id}",
+            put(admin_connections::update).delete(admin_connections::delete),
         )
         .route(
             "/home-config",

@@ -1,6 +1,7 @@
 //! HTTP 处理器; 对外 JSON 一律 camelCase, 外层 `{ code, data, msg }`
 
 pub mod admin_config;
+pub mod admin_connections;
 pub mod admin_endpoints;
 pub mod admin_rules;
 pub mod admin_stats;
@@ -17,9 +18,9 @@ use serde::Serialize;
 use crate::middleware::rate_limit::RateLimiter;
 use crate::model::{BlockedDomainRow, DataSourceRow, EndpointRow};
 use crate::pkg::dbtime;
-use crate::service::Services;
 use crate::service::rules::RuleWithEndpoint;
 use crate::service::url_cache::UrlCache;
+use crate::service::{Services, connections};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -68,7 +69,10 @@ pub struct SourceView {
     pub name: String,
     #[serde(rename = "type")]
     pub kind: String,
+    /// 引用对接配置时不含连接字段 (含密钥), 只有数据源自身参数
     pub config: String,
+    /// 引用的对接配置; 未引用为 null
+    pub connection_id: Option<i64>,
     pub is_active: bool,
     pub last_sync: Option<String>,
     pub created_at: Option<String>,
@@ -79,13 +83,15 @@ pub struct SourceView {
 
 impl SourceView {
     pub fn new(s: DataSourceRow, cache: &UrlCache) -> Self {
+        let (config, connection_id) = connections::strip_for_view(s.source_type(), &s.config);
         Self {
+            config,
+            connection_id,
             url_count: cache.len_of(s.id),
             id: s.id,
             endpoint_id: s.endpoint_id,
             name: s.name,
             kind: s.kind,
-            config: s.config,
             is_active: s.is_active,
             last_sync: dbtime::to_rfc3339(s.last_sync.as_deref()),
             created_at: dbtime::to_rfc3339(s.created_at.as_deref()),

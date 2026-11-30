@@ -30,6 +30,12 @@ const MSG_TEXT: Record<string, string> = {
   "fromUrl is required": "请填写要替换的内容",
   "placeholder domain cannot be blocked": "直接访问与未知来源不能禁用",
   "config key is protected": "该配置项不能删除",
+  "connection name already exists": "对接配置名称已存在",
+  "connection is used by data sources": "还有数据源在引用这个对接配置，不能删除",
+  "connection kind does not match data source type": "对接配置类型与数据源类型不一致",
+  "connection kind cannot be changed": "对接配置的类型不能修改",
+  "lankong connection requires api_token": "请填写兰空 API Token",
+  "s3 connection requires endpoint, bucket and keys": "请填写 S3 端点、存储桶和密钥",
 }
 
 export class ApiError extends Error {

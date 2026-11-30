@@ -7,6 +7,8 @@ export interface DataSource {
   type: SourceType
   /** JSON 字符串, 键名沿用旧版 (snake_case), 原样存库 */
   config: string
+  /** 引用的对接配置; 引用时 config 不含连接字段 */
+  connectionId: number | null
   isActive: boolean
   lastSync: string | null
   createdAt: string | null
@@ -101,4 +103,31 @@ export interface BlockedDomain {
   domain: string
   reason: string
   createdAt: string | null
+}
+
+export type ConnectionKind = "lankong" | "s3"
+
+export interface ConnectionConfig {
+  apiToken: string
+  baseUrl: string
+  endpoint: string
+  bucketName: string
+  region: string
+  accessKeyId: string
+  secretAccessKey: string
+  listObjectsVersion: string
+  usePathStyle: boolean
+  removeBucket: boolean
+  customDomain: string
+}
+
+export interface Connection {
+  id: number
+  name: string
+  kind: ConnectionKind
+  /** 密钥字段恒为空; 编辑时留空即沿用原值 */
+  config: ConnectionConfig
+  secretHint: string | null
+  usedBy: number
+  updatedAt: string | null
 }

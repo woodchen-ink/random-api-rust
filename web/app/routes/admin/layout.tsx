@@ -1,11 +1,26 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { BarChart3, FileText, Home, LogOut, Menu, Replace, Server, Zap } from "lucide-react"
+import {
+  BarChart3,
+  FileText,
+  Home,
+  LogOut,
+  Menu,
+  Plug,
+  Replace,
+  Server,
+  Zap,
+} from "lucide-react"
 import { NavLink, Outlet } from "react-router"
 import { toast } from "sonner"
 
 import { Button } from "~/components/ui/button"
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "~/components/ui/sheet"
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "~/components/ui/sheet"
 import { api, errorText } from "~/lib/api"
 import { useSession } from "~/lib/hooks/use-session"
 import { queryKeys } from "~/lib/query"
@@ -16,6 +31,7 @@ import { ThemeToggle } from "./components/theme-toggle"
 
 const NAV = [
   { to: "/admin", label: "API 端点", icon: Server, end: true },
+  { to: "/admin/connections", label: "对接配置", icon: Plug, end: false },
   { to: "/admin/rules", label: "URL 替换规则", icon: Replace, end: false },
   { to: "/admin/stats", label: "来源统计", icon: BarChart3, end: false },
   { to: "/admin/home", label: "首页内容", icon: FileText, end: false },
@@ -48,7 +64,13 @@ export default function AdminLayout() {
   )
 }
 
-function SidebarBody({ user, onNavigate }: { user: SessionUser; onNavigate?: () => void }) {
+function SidebarBody({
+  user,
+  onNavigate,
+}: {
+  user: SessionUser
+  onNavigate?: () => void
+}) {
   const queryClient = useQueryClient()
   const handleLogout = async () => {
     try {
@@ -61,7 +83,10 @@ function SidebarBody({ user, onNavigate }: { user: SessionUser; onNavigate?: () 
 
   return (
     <div className="flex h-full flex-col gap-4 p-3">
-      <a href="/" className="flex items-center gap-2 px-2 py-1 text-sm font-semibold">
+      <a
+        href="/"
+        className="flex items-center gap-2 px-2 py-1 text-sm font-semibold"
+      >
         <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
           <Zap className="size-3.5" />
         </span>
@@ -77,7 +102,8 @@ function SidebarBody({ user, onNavigate }: { user: SessionUser; onNavigate?: () 
             className={({ isActive }) =>
               cn(
                 "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground-muted transition-colors hover:bg-accent hover:text-foreground",
-                isActive && "bg-brand-soft font-medium text-brand-strong hover:bg-brand-soft hover:text-brand-strong",
+                isActive &&
+                  "bg-brand-soft font-medium text-brand-strong hover:bg-brand-soft hover:text-brand-strong"
               )
             }
           >
@@ -103,9 +129,16 @@ function SidebarBody({ user, onNavigate }: { user: SessionUser; onNavigate?: () 
             {(user.nickname || user.username).slice(0, 1).toUpperCase()}
           </span>
         )}
-        <span className="min-w-0 flex-1 truncate text-sm">{user.nickname || user.username}</span>
+        <span className="min-w-0 flex-1 truncate text-sm">
+          {user.nickname || user.username}
+        </span>
         <ThemeToggle />
-        <Button variant="ghost" size="icon-sm" aria-label="退出登录" onClick={handleLogout}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="退出登录"
+          onClick={handleLogout}
+        >
           <LogOut />
         </Button>
       </div>

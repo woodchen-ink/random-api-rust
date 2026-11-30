@@ -1,18 +1,38 @@
 import { useState } from "react"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select"
 import { Switch } from "~/components/ui/switch"
 import { api, errorText } from "~/lib/api"
 import { SOURCE_TYPE_LABEL } from "~/lib/format"
+import { queryKeys } from "~/lib/query"
+import { useConnections } from "~/lib/hooks/use-connections"
 import type { DataSource, Endpoint, SourceType } from "~/lib/types"
-import { type ConfigDraft, ConfigFields, draftFromConfig, draftToConfig } from "./source-config-fields"
+import {
+  type ConfigDraft,
+  ConfigFields,
+  draftFromConfig,
+  draftToConfig,
+} from "./source-config-fields"
 
-const TYPES: SourceType[] = ["manual", "lankong", "s3", "api_get", "api_post", "endpoint"]
+const TYPES: SourceType[] = [
+  "manual",
+  "lankong",
+  "s3",
+  "api_get",
+  "api_post",
+  "endpoint",
+]
 
 export function SourceForm({
   endpointId,
@@ -30,12 +50,21 @@ export function SourceForm({
   const [name, setName] = useState(source?.name ?? "")
   const [type, setType] = useState<SourceType>(source?.type ?? "manual")
   const [isActive, setIsActive] = useState(source?.isActive ?? true)
-  const [draft, setDraft] = useState<ConfigDraft>(() => draftFromConfig(source?.type ?? "manual", source?.config ?? ""))
+  const queryClient = useQueryClient()
+  const connections = useConnections()
+  const [draft, setDraft] = useState<ConfigDraft>(() =>
+    draftFromConfig(source?.type ?? "manual", source?.config ?? "")
+  )
 
   const handleTypeChange = (t: SourceType) => {
     setType(t)
-    // 切换类型时保留同一份草稿里已填的字段; GET / POST 互切只改 method
-    setDraft((d) => ({ ...d, method: t === "api_post" ? "POST" : "GET" }))
+    // 切换类型时保留同一份草稿里已填的字段; GET / POST 互切只改 method; 对接配置按类型区分, 新类型默认取第一个
+    const first = connections.data?.find((c) => c.kind === t)
+    setDraft((d) => ({
+      ...d,
+      method: t === "api_post" ? "POST" : "GET",
+      connectionId: first?.id ?? null,
+    }))
   }
 
   const save = useMutation({
@@ -47,6 +76,8 @@ export function SourceForm({
     },
     onSuccess: () => {
       toast.success(source ? "数据源已更新" : "数据源已添加，正在后台加载")
+      queryClient.invalidateQueries({ queryKey: queryKeys.endpoints })
+      queryClient.invalidateQueries({ queryKey: queryKeys.connections })
       onDone()
     },
     onError: (e) => toast.error(errorText(e)),
@@ -64,11 +95,19 @@ export function SourceForm({
         <div className="grid gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
           <div className="space-y-1.5">
             <Label htmlFor="ds-name">名称</Label>
-            <Input id="ds-name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <Input
+              id="ds-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
           </div>
           <div className="space-y-1.5">
             <Label>类型</Label>
-            <Select value={type} onValueChange={(v) => handleTypeChange(v as SourceType)}>
+            <Select
+              value={type}
+              onValueChange={(v) => handleTypeChange(v as SourceType)}
+            >
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -86,11 +125,17 @@ export function SourceForm({
             启用
           </label>
         </div>
-        <ConfigFields type={type} draft={draft} onChange={setDraft} endpoints={endpoints} />
+        <ConfigFields
+          type={type}
+          draft={draft}
+          onChange={setDraft}
+          endpoints={endpoints}
+          connections={connections.data ?? []}
+        />
       </div>
       <div className="flex justify-end gap-2 border-t pt-4">
         <Button type="button" variant="outline" onClick={onCancel}>
-          返回列表
+          取消
         </Button>
         <Button type="submit" disabled={save.isPending}>
           {save.isPending ? "保存中…" : "保存"}

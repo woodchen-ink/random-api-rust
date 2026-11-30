@@ -7,6 +7,7 @@ export const queryKeys = {
   home: ["home"] as const,
   endpoints: ["admin", "endpoints"] as const,
   rules: ["admin", "rules"] as const,
+  connections: ["admin", "connections"] as const,
   homeConfig: ["admin", "home-config"] as const,
   domainStats: ["admin", "domain-stats"] as const,
   domainTrend: (days: number) => ["admin", "domain-trend", days] as const,

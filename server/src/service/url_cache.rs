@@ -4,7 +4,6 @@
 //! 拉取放在独立任务里执行, 调用方超时取消也不会打断拉取, 结果照样写入缓存供下次使用。
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use sqlx::SqlitePool;
@@ -27,14 +26,8 @@ struct Inner {
     http: reqwest::Client,
     settings: Arc<Settings>,
     lists: Mutex<HashMap<i64, UrlList>>,
-    inflight: Mutex<HashMap<i64, Arc<Gate>>>,
-}
-
-/// 单个数据源的拉取闸门; `generation` 在每次成功拉取后递增, 用于识别排队期间已完成的刷新
-#[derive(Default)]
-struct Gate {
-    lock: AsyncMutex<()>,
-    generation: AtomicU64,
+    /// 每个数据源一把异步锁, 同一数据源的拉取串行执行, 后发起的强制刷新一定在旧拉取之后落盘
+    inflight: Mutex<HashMap<i64, Arc<AsyncMutex<()>>>>,
 }
 
 impl UrlCache {
@@ -108,13 +101,10 @@ impl UrlCache {
                 .map_err(|_| "inflight lock poisoned")?;
             m.entry(source_id).or_default().clone()
         };
-        let seen = gate.generation.load(Ordering::Acquire);
-        let _guard = gate.lock.lock().await;
-        // 排队期间其它请求可能已完成拉取: 普通读取直接用缓存; 强制刷新只在排队期间确有新结果时复用
-        let refreshed_while_waiting = gate.generation.load(Ordering::Acquire) != seen;
-        if (!force || refreshed_while_waiting)
-            && let Some(list) = self.get(source_id)
-        {
+        let _guard = gate.lock().await;
+        // 普通读取: 排队期间可能已被其它请求填好, 直接复用。
+        // 强制刷新不复用: 排队中完成的那次可能用的是修改前的配置
+        if !force && let Some(list) = self.get(source_id) {
             return Ok(list);
         }
 
@@ -128,7 +118,6 @@ impl UrlCache {
             "data source fetched"
         );
         let list = Arc::new(urls);
-        gate.generation.fetch_add(1, Ordering::Release);
         if !list.is_empty() {
             if let Ok(mut m) = self.inner.lists.lock() {
                 m.insert(source_id, list.clone());

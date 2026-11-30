@@ -1,0 +1,49 @@
+[package]
+name = "random-api"
+version = "2026.11.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["macros"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+chrono-tz = "0.10"
+governor = "0.10"
+hex = "0.4"
+hmac = "0.12"
+percent-encoding = "2"
+quick-xml = { version = "0.37", features = ["serialize"] }
+rand = "0.9"
+# reqwest 0.12 的 rustls-tls 走 ring, 避免 aws-lc-rs 在 Windows / musl 上额外依赖 cmake
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+rust-web-utils = { version = "0.1.1", features = ["axum", "tower"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "fs", "sync", "net"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# 服务端二进制: 体积与运行性能优先, 单 codegen-unit + thin LTO, 编译时间可接受
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,21 @@
+services:
+  random-api:
+    container_name: random-api
+    image: ghcr.io/woodchen-ink/random-api-rust:latest
+    build: .
+    ports:
+      - "5003:5003"
+    volumes:
+      # 与 Go 版同一数据目录, 直接复用已有的 data.db 与 stats.json
+      - ./data:/root/data
+    environment:
+      - TZ=Asia/Shanghai
+      - BASE_URL=https://random-api.czl.net
+      - OAUTH_CLIENT_ID=${OAUTH_CLIENT_ID}
+      - OAUTH_CLIENT_SECRET=${OAUTH_CLIENT_SECRET}
+      # 首页「已稳定运行」的起点, ISO 8601
+      - SERVICE_START_TIME=2024-01-01T00:00:00Z
+      # 可选: 限流按可信代理取客户端 IP; 不设时与 Go 版一致按常见转发头取
+      # - TRUSTED_PROXY_HEADER=X-Forwarded-For
+      # - TRUSTED_PROXY_CIDRS=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+    restart: unless-stopped

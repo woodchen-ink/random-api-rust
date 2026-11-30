@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "~/components/ui/dialog"
-import type { DataSource, Endpoint } from "~/lib/types"
+import type { DataSource, Endpoint, SourceType } from "~/lib/types"
 import { SourceForm } from "./source-form"
 
 /** 新建 / 编辑数据源; source 为 null 表示新建 */
@@ -14,7 +14,11 @@ export function SourceDialog({
   endpoints,
   onClose,
 }: {
-  target: { endpoint: Endpoint; source: DataSource | null } | null
+  target: {
+    endpoint: Endpoint
+    source: DataSource | null
+    type?: SourceType
+  } | null
   endpoints: Endpoint[]
   onClose: () => void
 }) {
@@ -33,9 +37,10 @@ export function SourceDialog({
               </DialogDescription>
             </DialogHeader>
             <SourceForm
-              key={target.source?.id ?? "new"}
+              key={target.source?.id ?? `new-${target.type ?? "manual"}`}
               endpointId={target.endpoint.id}
               source={target.source}
+              initialType={target.type}
               endpoints={endpoints.filter((e) => e.id !== target.endpoint.id)}
               onDone={onClose}
               onCancel={onClose}

@@ -9,7 +9,7 @@ use rust_web_utils::iputil::TrustedProxies;
 use rust_web_utils::rrstatic::{Config as WebConfig, RRStatic};
 
 use crate::config::Config;
-use crate::handler::AppState;
+use crate::handler::{AppState, seo};
 use crate::middleware::rate_limit::RateLimiter;
 use crate::service::{Services, preloader};
 use crate::{database, router};
@@ -43,6 +43,7 @@ pub async fn build(cfg: Config) -> anyhow::Result<App> {
     let web = match RRStatic::new(WebConfig {
         // 后台页面都在客户端渲染; 登记后其余未知路径返回 404 状态码 (防软 404)
         dynamic_routes: vec!["/admin/*".into()],
+        seo_inject: Some(seo::inject(&cfg.base_url)),
         ..WebConfig::new(&cfg.web_dir)
     }) {
         Ok(w) => Some(w),

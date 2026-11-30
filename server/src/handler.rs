@@ -9,6 +9,7 @@ pub mod auth;
 pub mod error;
 pub mod public;
 pub mod random;
+pub mod seo;
 
 use std::sync::Arc;
 
@@ -18,6 +19,7 @@ use serde::Serialize;
 use crate::middleware::rate_limit::RateLimiter;
 use crate::model::{BlockedDomainRow, DataSourceRow, EndpointRow};
 use crate::pkg::dbtime;
+use crate::service::call_stats::Calls;
 use crate::service::rules::RuleWithEndpoint;
 use crate::service::url_cache::UrlCache;
 use crate::service::{Services, connections};
@@ -42,11 +44,16 @@ pub struct EndpointView {
     pub created_at: Option<String>,
     pub updated_at: Option<String>,
     pub data_sources: Vec<SourceView>,
+    /// 今日 / 累计调用次数 (stats.json)
+    pub today_calls: i64,
+    pub total_calls: i64,
 }
 
 impl EndpointView {
-    pub fn new(e: EndpointRow, sources: Vec<SourceView>) -> Self {
+    pub fn new(e: EndpointRow, sources: Vec<SourceView>, calls: Calls) -> Self {
         Self {
+            today_calls: calls.today,
+            total_calls: calls.total,
             id: e.id,
             name: e.name,
             url: e.url,

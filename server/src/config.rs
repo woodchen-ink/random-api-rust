@@ -41,6 +41,10 @@ impl Config {
         if !base_url.starts_with("http://") && !base_url.starts_with("https://") {
             bail!("BASE_URL must start with http:// or https://");
         }
+        // BASE_URL 会原样注入 HTML 属性与 JSON-LD, 不允许出现需要转义的字符
+        if base_url.contains(['"', '\'', '<', '>', '&', ' ']) {
+            bail!("BASE_URL contains invalid characters");
+        }
 
         let trusted_proxy = match env_opt("TRUSTED_PROXY_HEADER") {
             None => None,

@@ -17,7 +17,7 @@ export function SystemStatus({ data }: { data: HomeData }) {
       {items.map(([k, v]) => (
         <div key={k} className="flex items-baseline gap-1.5">
           <dt className="text-foreground-subtle">{k}</dt>
-          <dd className="font-mono tabular-nums text-foreground-muted">{v}</dd>
+          <dd className="font-mono text-foreground-muted tabular-nums">{v}</dd>
         </div>
       ))}
     </dl>

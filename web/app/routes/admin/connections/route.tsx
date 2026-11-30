@@ -26,7 +26,7 @@ import { api, errorText } from "~/lib/api"
 import { formatDateTime } from "~/lib/format"
 import { useConnections } from "~/lib/hooks/use-connections"
 import { queryKeys } from "~/lib/query"
-import { siteMeta } from "~/lib/seo"
+import { adminMeta } from "~/lib/seo"
 import type { Connection } from "~/lib/types"
 import {
   CONNECTION_KIND_LABEL,
@@ -34,7 +34,7 @@ import {
   connectionSummary,
 } from "./components/connection-dialog"
 
-export const meta: Route.MetaFunction = () => siteMeta("对接配置")
+export const meta: Route.MetaFunction = () => adminMeta("对接配置")
 
 export default function ConnectionsPage() {
   const queryClient = useQueryClient()

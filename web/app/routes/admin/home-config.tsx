@@ -10,9 +10,9 @@ import { Skeleton } from "~/components/ui/skeleton"
 import { Textarea } from "~/components/ui/textarea"
 import { api, errorText } from "~/lib/api"
 import { queryKeys } from "~/lib/query"
-import { siteMeta } from "~/lib/seo"
+import { adminMeta } from "~/lib/seo"
 
-export const meta: Route.MetaFunction = () => siteMeta("首页内容")
+export const meta: Route.MetaFunction = () => adminMeta("首页内容")
 
 export default function HomeConfigPage() {
   const queryClient = useQueryClient()

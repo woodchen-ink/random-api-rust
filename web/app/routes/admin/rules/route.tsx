@@ -20,11 +20,11 @@ import {
 } from "~/components/ui/table"
 import { api, errorText } from "~/lib/api"
 import { queryKeys } from "~/lib/query"
-import { siteMeta } from "~/lib/seo"
+import { adminMeta } from "~/lib/seo"
 import type { Endpoint, UrlRule } from "~/lib/types"
 import { RuleDialog } from "./components/rule-dialog"
 
-export const meta: Route.MetaFunction = () => siteMeta("URL 替换规则")
+export const meta: Route.MetaFunction = () => adminMeta("URL 替换规则")
 
 export default function RulesPage() {
   const queryClient = useQueryClient()

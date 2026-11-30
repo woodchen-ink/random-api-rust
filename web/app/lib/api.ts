@@ -18,31 +18,37 @@ const CODE_TEXT: Record<number, string> = {
 const MSG_TEXT: Record<string, string> = {
   "name is required": "请填写名称",
   "url is required": "请填写路径",
-  "url may only contain letters, digits, - _ . /": "路径只能包含字母、数字和 - _ . /",
+  "url may only contain letters, digits, - _ . /":
+    "路径只能包含字母、数字和 - _ . /",
   "url uses a reserved prefix": "路径不能以 api、admin、assets 开头",
   "endpoint name or url already exists": "端点名称或路径已存在",
   "config is required": "请填写数据源配置",
   "config does not match data source type": "配置格式与数据源类型不匹配",
-  "lankong config requires api_token and album_ids": "请填写兰空 Token 和至少一个相册 ID",
+  "lankong config requires api_token and album_ids":
+    "请填写兰空 Token 和至少一个相册 ID",
   "api config requires an http(s) url": "请填写以 http(s) 开头的接口地址",
   "endpoint config requires endpoint_ids": "请至少选择一个端点",
-  "s3 config requires endpoint and bucket_name": "请填写 S3 端点地址与存储桶名称",
+  "s3 config requires endpoint and bucket_name":
+    "请填写 S3 端点地址与存储桶名称",
   "fromUrl is required": "请填写要替换的内容",
   "placeholder domain cannot be blocked": "直接访问与未知来源不能禁用",
   "config key is protected": "该配置项不能删除",
   "connection name already exists": "对接配置名称已存在",
-  "connection is used by data sources": "还有数据源在引用这个对接配置，不能删除",
-  "connection kind does not match data source type": "对接配置类型与数据源类型不一致",
+  "connection is used by data sources":
+    "还有数据源在引用这个对接配置，不能删除",
+  "connection kind does not match data source type":
+    "对接配置类型与数据源类型不一致",
   "connection kind cannot be changed": "对接配置的类型不能修改",
   "lankong connection requires api_token": "请填写兰空 API Token",
-  "s3 connection requires endpoint, bucket and keys": "请填写 S3 端点、存储桶和密钥",
+  "s3 connection requires endpoint, bucket and keys":
+    "请填写 S3 端点、存储桶和密钥",
 }
 
 export class ApiError extends Error {
   constructor(
     public code: number,
     public status: number,
-    public rawMsg: string,
+    public rawMsg: string
   ) {
     super(`${MSG_TEXT[rawMsg] ?? CODE_TEXT[code] ?? "请求失败"} (${code})`)
   }
@@ -61,7 +67,11 @@ function csrfToken(): string {
 
 type Method = "GET" | "POST" | "PUT" | "DELETE"
 
-export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+export async function request<T>(
+  method: Method,
+  path: string,
+  body?: unknown
+): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" }
   if (body !== undefined) headers["Content-Type"] = "application/json"
   if (method !== "GET") headers["X-CSRF-Token"] = csrfToken()
@@ -92,7 +102,8 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
 
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
-  post: <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {}),
+  post: <T>(path: string, body?: unknown) =>
+    request<T>("POST", path, body ?? {}),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body ?? {}),
   del: <T>(path: string) => request<T>("DELETE", path),
 }

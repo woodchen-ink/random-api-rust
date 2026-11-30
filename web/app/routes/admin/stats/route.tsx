@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { api, errorText } from "~/lib/api"
 import { formatNumber } from "~/lib/format"
 import { queryKeys } from "~/lib/query"
-import { siteMeta } from "~/lib/seo"
+import { adminMeta } from "~/lib/seo"
 import type { DomainCount, DomainStats, StatsRange } from "~/lib/types"
 import { BlockedPanel } from "./components/blocked-panel"
 import { PathDrilldown } from "./components/path-drilldown"
@@ -19,7 +19,7 @@ import { RankTable } from "./components/rank-table"
 import { TopBarChart } from "./components/top-bar-chart"
 import { TrendChart } from "./components/trend-chart"
 
-export const meta: Route.MetaFunction = () => siteMeta("来源统计")
+export const meta: Route.MetaFunction = () => adminMeta("来源统计")
 
 const TABS = [
   { value: "overview", label: "总览" },

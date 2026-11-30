@@ -20,7 +20,10 @@ pub async fn list(State(app): State<AppState>) -> ApiResult<Vec<EndpointView>> {
                     .into_iter()
                     .map(|src| SourceView::new(src, &s.cache))
                     .collect();
-                EndpointView::new(r.endpoint, sources)
+                {
+                    let calls = s.call_stats.get(&r.endpoint.url);
+                    EndpointView::new(r.endpoint, sources, calls)
+                }
             })
             .collect(),
     ))
@@ -31,7 +34,11 @@ pub async fn create(
     Json(input): Json<EndpointInput>,
 ) -> ApiResult<EndpointView> {
     let e = endpoints::create(&app.services, input).await?;
-    Ok(resputil::ok(EndpointView::new(e, Vec::new())))
+    Ok(resputil::ok(EndpointView::new(
+        e,
+        Vec::new(),
+        Default::default(),
+    )))
 }
 
 pub async fn update(
@@ -46,7 +53,10 @@ pub async fn update(
         .into_iter()
         .map(|src| SourceView::new(src, &s.cache))
         .collect();
-    Ok(resputil::ok(EndpointView::new(e, sources)))
+    Ok(resputil::ok({
+        let calls = s.call_stats.get(&e.url);
+        EndpointView::new(e, sources, calls)
+    }))
 }
 
 pub async fn delete(

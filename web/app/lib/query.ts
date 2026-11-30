@@ -11,7 +11,8 @@ export const queryKeys = {
   homeConfig: ["admin", "home-config"] as const,
   domainStats: ["admin", "domain-stats"] as const,
   domainTrend: (days: number) => ["admin", "domain-trend", days] as const,
-  domainPaths: (domain: string, range: string) => ["admin", "domain-paths", domain, range] as const,
+  domainPaths: (domain: string, range: string) =>
+    ["admin", "domain-paths", domain, range] as const,
   blocked: ["admin", "blocked-domains"] as const,
 }
 
@@ -31,7 +32,9 @@ export function createQueryClient() {
         refetchOnWindowFocus: false,
         // 登录失效 / 不存在 / 限流不重试, 其余最多重试一次
         retry: (count, err) =>
-          !(err instanceof ApiError && [40101, 40401, 42901].includes(err.code)) && count < 1,
+          !(
+            err instanceof ApiError && [40101, 40401, 42901].includes(err.code)
+          ) && count < 1,
       },
     },
   })

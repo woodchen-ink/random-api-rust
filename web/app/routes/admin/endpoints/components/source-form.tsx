@@ -38,23 +38,33 @@ export function SourceForm({
   endpointId,
   source,
   endpoints,
+  initialType = "manual",
   onDone,
   onCancel,
 }: {
   endpointId: number
   source: DataSource | null
   endpoints: Endpoint[]
+  /** 新建时预选的类型 */
+  initialType?: SourceType
   onDone: () => void
   onCancel: () => void
 }) {
-  const [name, setName] = useState(source?.name ?? "")
-  const [type, setType] = useState<SourceType>(source?.type ?? "manual")
+  const [name, setName] = useState(
+    source?.name ?? SOURCE_TYPE_LABEL[initialType] ?? ""
+  )
+  const [type, setType] = useState<SourceType>(source?.type ?? initialType)
   const [isActive, setIsActive] = useState(source?.isActive ?? true)
   const queryClient = useQueryClient()
   const connections = useConnections()
-  const [draft, setDraft] = useState<ConfigDraft>(() =>
-    draftFromConfig(source?.type ?? "manual", source?.config ?? "")
-  )
+  const [draft, setDraft] = useState<ConfigDraft>(() => {
+    const d = draftFromConfig(source?.type ?? initialType, source?.config ?? "")
+    // 新建兰空 / S3 时默认引用第一个同类型对接配置
+    if (!source)
+      d.connectionId =
+        connections.data?.find((c) => c.kind === initialType)?.id ?? null
+    return d
+  })
 
   const handleTypeChange = (t: SourceType) => {
     setType(t)

@@ -24,7 +24,9 @@ export function ServiceClock({ since }: { since: string }) {
       已稳定运行{" "}
       {parts.map(([v, unit]) => (
         <span key={unit}>
-          <span className="font-mono tabular-nums text-foreground">{String(v).padStart(2, "0")}</span>
+          <span className="font-mono text-foreground tabular-nums">
+            {String(v).padStart(2, "0")}
+          </span>
           {unit}
         </span>
       ))}

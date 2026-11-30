@@ -42,6 +42,7 @@ docker compose up -d
 
 ## 架构要点
 
+- **SEO**: 前端构建期在首页 meta (canonical / og:url / JSON-LD) 写 `__SEO_ORIGIN__` 占位符, `handler/seo.rs` 通过 rrstatic `seo_inject` 替换为 `BASE_URL` (启动时校验不含需转义字符); 后台页 `noindex`
 - **请求分流** (`handler/random.rs::dispatch`): `/api/*` 走路由; 其余路径若正好是启用端点的 `url` → 随机跳转, 否则交给 `rrstatic` 托管前端 (`/admin/*` 登记为动态路由, 其它未知路径 404)
 - **随机端点链路**: 仅浏览器 (`uautil::is_browser`) → Referer 黑名单 403 → 按 IP 限流 (20/s, 突发 40) → 记来源统计 → 解析 → 302 + `Cache-Control: no-store`; 总预算 10 秒
 - **解析** (`service/random.rs`): 内存快照 (`service/catalog.rs`, 管理端写操作后整体 reload) 找端点 → 数据源随机排序逐个尝试, 第一个成功即返回 (单个上游故障自动兜底) → 先端点规则后全局规则做文本替换; `endpoint` 类型引用其它端点, 最多嵌套 5 层
@@ -54,7 +55,7 @@ docker compose up -d
 
 ## 接口
 
-公开: `GET /api/home` (首页聚合: 正文 / 运行指标 / 可见端点及调用数) · `GET /api/health`
+公开: `GET /api/home` (首页聚合: 正文 / 运行指标 / 可见端点及调用数) · `GET /api/health` · `GET /robots.txt` · `GET /sitemap.xml`
 登录: `GET /api/admin/oauth/login` · `GET /api/admin/oauth/callback` · `GET /api/admin/session` · `POST /api/admin/logout`
 管理 (需会话): `connections` (CRUD + `POST import`) · `endpoints` (CRUD + `PUT sort-order`) · `endpoints/{id}/data-sources` · `data-sources/{id}` (+ `POST /sync`) · `url-replace-rules` · `home-config` · `configs/{key}` · `domain-stats` (+ `/paths` `/trend` `PUT /block`) · `blocked-domains`
 

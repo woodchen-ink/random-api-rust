@@ -1,4 +1,5 @@
-export type SourceType = "lankong" | "manual" | "api_get" | "api_post" | "endpoint" | "s3"
+export type SourceType =
+  "lankong" | "manual" | "api_get" | "api_post" | "endpoint" | "s3"
 
 export interface DataSource {
   id: number
@@ -28,6 +29,8 @@ export interface Endpoint {
   createdAt: string | null
   updatedAt: string | null
   dataSources: DataSource[]
+  todayCalls: number
+  totalCalls: number
 }
 
 export interface UrlRule {

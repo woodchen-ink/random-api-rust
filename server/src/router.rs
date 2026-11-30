@@ -10,7 +10,7 @@ use rust_web_utils::resputil;
 use crate::handler::error::code;
 use crate::handler::{
     AppState, admin_config, admin_connections, admin_endpoints, admin_rules, admin_stats, auth,
-    public, random,
+    public, random, seo,
 };
 use crate::middleware::auth::require_admin;
 use crate::middleware::rate_limit::limit_api;
@@ -87,6 +87,8 @@ pub fn build(state: AppState) -> Router {
         .layer(from_fn_with_state(state.limiter.clone(), limit_api));
 
     Router::new()
+        .route("/robots.txt", get(seo::robots))
+        .route("/sitemap.xml", get(seo::sitemap))
         .nest("/api", api)
         .fallback(random::dispatch)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))

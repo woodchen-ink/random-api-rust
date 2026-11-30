@@ -3,10 +3,22 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { Button } from "~/components/ui/button"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "~/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "~/components/ui/dialog"
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select"
 import { Switch } from "~/components/ui/switch"
 import { api, errorText } from "~/lib/api"
 import { queryKeys } from "~/lib/query"
@@ -26,7 +38,13 @@ export function RuleDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const queryClient = useQueryClient()
-  const [form, setForm] = useState({ name: "", scope: GLOBAL, fromUrl: "", toUrl: "", isActive: true })
+  const [form, setForm] = useState({
+    name: "",
+    scope: GLOBAL,
+    fromUrl: "",
+    toUrl: "",
+    isActive: true,
+  })
 
   useEffect(() => {
     if (!open) return
@@ -48,7 +66,9 @@ export function RuleDialog({
         toUrl: form.toUrl,
         isActive: form.isActive,
       }
-      return rule ? api.put(`/api/admin/url-replace-rules/${rule.id}`, body) : api.post("/api/admin/url-replace-rules", body)
+      return rule
+        ? api.put(`/api/admin/url-replace-rules/${rule.id}`, body)
+        : api.post("/api/admin/url-replace-rules", body)
     },
     onSuccess: () => {
       toast.success(rule ? "规则已更新" : "规则已创建")
@@ -75,11 +95,19 @@ export function RuleDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="rule-name">名称</Label>
-              <Input id="rule-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <Input
+                id="rule-name"
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
             </div>
             <div className="space-y-1.5">
               <Label>作用范围</Label>
-              <Select value={form.scope} onValueChange={(v) => setForm({ ...form, scope: v })}>
+              <Select
+                value={form.scope}
+                onValueChange={(v) => setForm({ ...form, scope: v })}
+              >
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -116,7 +144,10 @@ export function RuleDialog({
             />
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <Switch checked={form.isActive} onCheckedChange={(v) => setForm({ ...form, isActive: v })} />
+            <Switch
+              checked={form.isActive}
+              onCheckedChange={(v) => setForm({ ...form, isActive: v })}
+            />
             启用
           </label>
         </form>

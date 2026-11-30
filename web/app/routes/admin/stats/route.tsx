@@ -33,8 +33,13 @@ const TABS = [
 export default function StatsPage() {
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
-  const tab = TABS.some((t) => t.value === params.get("tab")) ? params.get("tab")! : "overview"
-  const [drill, setDrill] = useState<{ domain: string; range: StatsRange } | null>(null)
+  const tab = TABS.some((t) => t.value === params.get("tab"))
+    ? params.get("tab")!
+    : "overview"
+  const [drill, setDrill] = useState<{
+    domain: string
+    range: StatsRange
+  } | null>(null)
 
   // 不自动轮询: 下钻或切换禁用时表格不跳动, 由右上角按钮手动刷新
   const { data, isPending, isFetching, refetch, dataUpdatedAt } = useQuery({
@@ -49,7 +54,10 @@ export default function StatsPage() {
       // 局部更新开关状态, 不重新拉整张排行
       queryClient.setQueryData<DomainStats>(queryKeys.domainStats, (prev) => {
         if (!prev) return prev
-        const patch = (list: DomainCount[]) => list.map((r) => (r.domain === domain ? { ...r, isBlocked: blocked } : r))
+        const patch = (list: DomainCount[]) =>
+          list.map((r) =>
+            r.domain === domain ? { ...r, isBlocked: blocked } : r
+          )
         return {
           ...prev,
           top24Hours: patch(prev.top24Hours),
@@ -68,16 +76,25 @@ export default function StatsPage() {
     rows,
     loading: isPending,
     onPick: (domain: string) => setDrill({ domain, range }),
-    onToggleBlock: (domain: string, blocked: boolean) => block.mutate({ domain, blocked }),
+    onToggleBlock: (domain: string, blocked: boolean) =>
+      block.mutate({ domain, blocked }),
   })
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title="来源统计"
-        description={dataUpdatedAt ? `按 Referer 域名统计随机接口调用 · 更新于 ${new Date(dataUpdatedAt).toLocaleTimeString("zh-CN", { hour12: false })}` : "按 Referer 域名统计随机接口调用"}
+        description={
+          dataUpdatedAt
+            ? `按 Referer 域名统计随机接口调用 · 更新于 ${new Date(dataUpdatedAt).toLocaleTimeString("zh-CN", { hour12: false })}`
+            : "按 Referer 域名统计随机接口调用"
+        }
         actions={
-          <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
+          <Button
+            variant="outline"
+            onClick={() => refetch()}
+            disabled={isFetching}
+          >
             <RefreshCw className={isFetching ? "animate-spin" : undefined} />
             刷新
           </Button>
@@ -95,27 +112,37 @@ export default function StatsPage() {
         ).map(([k, v]) => (
           <div key={k} className="bg-card px-4 py-3">
             <dt className="text-xs text-foreground-subtle">{k}调用</dt>
-            <dd className="mt-1 font-mono text-xl tabular-nums">{v === undefined ? "—" : formatNumber(v)}</dd>
+            <dd className="mt-1 font-mono text-xl tabular-nums">
+              {v === undefined ? "—" : formatNumber(v)}
+            </dd>
           </div>
         ))}
       </dl>
 
       <Tabs
         value={tab}
-        onValueChange={(v) => setParams((p) => (v === "overview" ? p.delete("tab") : p.set("tab", v), p), { replace: true })}
+        onValueChange={(v) =>
+          setParams(
+            (p) => (v === "overview" ? p.delete("tab") : p.set("tab", v), p),
+            { replace: true }
+          )
+        }
         className="flex min-h-0 flex-1 flex-col"
       >
         {/* 横向滚动放在外层容器: 直接加在定高的 TabsList 上会同时触发纵向滚动条 */}
-        <div className="-mx-1 shrink-0 overflow-x-auto px-1 [scrollbar-width:none]">
+        <div className="-mx-1 shrink-0 [scrollbar-width:none] overflow-x-auto px-1">
           <TabsList className="w-max">
-          {TABS.map((t) => (
-            <TabsTrigger key={t.value} value={t.value}>
-              {t.label}
-            </TabsTrigger>
-          ))}
+            {TABS.map((t) => (
+              <TabsTrigger key={t.value} value={t.value}>
+                {t.label}
+              </TabsTrigger>
+            ))}
           </TabsList>
         </div>
-        <TabsContent value="overview" className="grid gap-4 pt-2 xl:grid-cols-[3fr_2fr]">
+        <TabsContent
+          value="overview"
+          className="grid gap-4 pt-2 xl:grid-cols-[3fr_2fr]"
+        >
           <TrendChart />
           <TopBarChart rows={data?.top30Days} />
         </TabsContent>
@@ -132,11 +159,19 @@ export default function StatsPage() {
           <RankTable {...rankProps("total", data?.topTotal)} />
         </TabsContent>
         <TabsContent value="blocked" className="min-h-0 flex-1 pt-2">
-          <BlockedPanel onChanged={() => queryClient.invalidateQueries({ queryKey: queryKeys.domainStats })} />
+          <BlockedPanel
+            onChanged={() =>
+              queryClient.invalidateQueries({ queryKey: queryKeys.domainStats })
+            }
+          />
         </TabsContent>
       </Tabs>
 
-      <PathDrilldown drill={drill} onClose={() => setDrill(null)} onRangeChange={(range) => drill && setDrill({ ...drill, range })} />
+      <PathDrilldown
+        drill={drill}
+        onClose={() => setDrill(null)}
+        onRangeChange={(range) => drill && setDrill({ ...drill, range })}
+      />
     </div>
   )
 }

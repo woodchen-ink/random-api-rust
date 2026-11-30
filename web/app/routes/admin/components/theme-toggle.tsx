@@ -17,7 +17,13 @@ export function ThemeToggle() {
   const next = ORDER[(ORDER.indexOf(current) + 1) % ORDER.length]
   const Icon = current === "light" ? Sun : current === "dark" ? Moon : Monitor
   return (
-    <Button variant="ghost" size="icon-sm" aria-label={`主题: ${LABEL[current]}`} title={`主题: ${LABEL[current]}`} onClick={() => setTheme(next)}>
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={`主题: ${LABEL[current]}`}
+      title={`主题: ${LABEL[current]}`}
+      onClick={() => setTheme(next)}
+    >
       <Icon />
     </Button>
   )

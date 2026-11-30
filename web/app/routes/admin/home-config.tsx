@@ -27,7 +27,8 @@ export default function HomeConfigPage() {
 
   const dirty = data !== undefined && content !== data.content
   const save = useMutation({
-    mutationFn: () => api.put<{ content: string }>("/api/admin/home-config", { content }),
+    mutationFn: () =>
+      api.put<{ content: string }>("/api/admin/home-config", { content }),
     onSuccess: (saved) => {
       toast.success("首页内容已保存")
       queryClient.setQueryData(queryKeys.homeConfig, saved)
@@ -42,7 +43,10 @@ export default function HomeConfigPage() {
         title="首页内容"
         description="显示在首页接口列表下方，支持 Markdown (含表格)"
         actions={
-          <Button onClick={() => save.mutate()} disabled={!dirty || save.isPending}>
+          <Button
+            onClick={() => save.mutate()}
+            disabled={!dirty || save.isPending}
+          >
             {save.isPending ? "保存中…" : "保存"}
           </Button>
         }

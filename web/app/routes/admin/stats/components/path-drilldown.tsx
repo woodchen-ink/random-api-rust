@@ -1,8 +1,21 @@
 import { useQuery } from "@tanstack/react-query"
 
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "~/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "~/components/ui/dialog"
 import { Skeleton } from "~/components/ui/skeleton"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/components/ui/table"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs"
 import { api, errorText } from "~/lib/api"
 import { formatNumber } from "~/lib/format"
@@ -31,7 +44,7 @@ export function PathDrilldown({
     queryKey: queryKeys.domainPaths(drill?.domain ?? "", drill?.range ?? "24h"),
     queryFn: () =>
       api.get<{ paths: PathCount[] }>(
-        `/api/admin/domain-stats/paths?domain=${encodeURIComponent(drill!.domain)}&range=${drill!.range}`,
+        `/api/admin/domain-stats/paths?domain=${encodeURIComponent(drill!.domain)}&range=${drill!.range}`
       ),
     enabled: drill !== null,
   })
@@ -41,10 +54,15 @@ export function PathDrilldown({
     <Dialog open={drill !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex max-h-[80dvh] flex-col sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="font-mono">{drill ? (DOMAIN_LABEL[drill.domain] ?? drill.domain) : ""}</DialogTitle>
+          <DialogTitle className="font-mono">
+            {drill ? (DOMAIN_LABEL[drill.domain] ?? drill.domain) : ""}
+          </DialogTitle>
           <DialogDescription>按接口路径拆分的调用次数</DialogDescription>
         </DialogHeader>
-        <Tabs value={drill?.range ?? "24h"} onValueChange={(v) => onRangeChange(v as StatsRange)}>
+        <Tabs
+          value={drill?.range ?? "24h"}
+          onValueChange={(v) => onRangeChange(v as StatsRange)}
+        >
           <TabsList>
             {RANGES.map(([v, l]) => (
               <TabsTrigger key={v} value={v}>
@@ -71,21 +89,31 @@ export function PathDrilldown({
                 </TableRow>
               ) : isError ? (
                 <TableRow>
-                  <TableCell colSpan={3} className="py-8 text-center text-sm text-foreground-muted">
+                  <TableCell
+                    colSpan={3}
+                    className="py-8 text-center text-sm text-foreground-muted"
+                  >
                     {errorText(error)}
                   </TableCell>
                 </TableRow>
               ) : data.paths.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={3} className="py-8 text-center text-sm text-foreground-muted">
+                  <TableCell
+                    colSpan={3}
+                    className="py-8 text-center text-sm text-foreground-muted"
+                  >
                     该时间段暂无调用
                   </TableCell>
                 </TableRow>
               ) : (
                 data.paths.map((p) => (
                   <TableRow key={p.path}>
-                    <TableCell className="font-mono text-sm">{p.path || "/"}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">{formatNumber(p.count)}</TableCell>
+                    <TableCell className="font-mono text-sm">
+                      {p.path || "/"}
+                    </TableCell>
+                    <TableCell className="text-right font-mono tabular-nums">
+                      {formatNumber(p.count)}
+                    </TableCell>
                     <TableCell className="text-right font-mono text-xs text-foreground-muted tabular-nums">
                       {total ? `${((p.count / total) * 100).toFixed(1)}%` : "—"}
                     </TableCell>

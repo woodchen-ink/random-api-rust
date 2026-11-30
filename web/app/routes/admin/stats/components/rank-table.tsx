@@ -1,10 +1,20 @@
 import { Skeleton } from "~/components/ui/skeleton"
 import { Switch } from "~/components/ui/switch"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "~/components/ui/table"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table"
 import { formatNumber } from "~/lib/format"
 import type { DomainCount } from "~/lib/types"
 
-export const DOMAIN_LABEL: Record<string, string> = { direct: "直接访问", unknown: "未知来源" }
+export const DOMAIN_LABEL: Record<string, string> = {
+  direct: "直接访问",
+  unknown: "未知来源",
+}
 
 /** Top 30 排行; 点行看路径明细, 行尾开关切换黑名单 (占位来源不可禁用) */
 export function RankTable({
@@ -40,22 +50,46 @@ export function RankTable({
             ))
           ) : !rows || rows.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={4} className="py-12 text-center text-sm text-foreground-muted">
+              <TableCell
+                colSpan={4}
+                className="py-12 text-center text-sm text-foreground-muted"
+              >
                 该时间段暂无调用
               </TableCell>
             </TableRow>
           ) : (
             rows.map((r, i) => (
-              <TableRow key={r.domain} className="cursor-pointer" onClick={() => onPick(r.domain)}>
-                <TableCell className="font-mono text-xs text-foreground-subtle">{i + 1}</TableCell>
+              <TableRow
+                key={r.domain}
+                className="cursor-pointer"
+                onClick={() => onPick(r.domain)}
+              >
+                <TableCell className="font-mono text-xs text-foreground-subtle">
+                  {i + 1}
+                </TableCell>
                 <TableCell>
-                  <span className={DOMAIN_LABEL[r.domain] ? "text-foreground-muted" : "font-mono text-sm"}>
+                  <span
+                    className={
+                      DOMAIN_LABEL[r.domain]
+                        ? "text-foreground-muted"
+                        : "font-mono text-sm"
+                    }
+                  >
                     {DOMAIN_LABEL[r.domain] ?? r.domain}
                   </span>
-                  {r.isBlocked && <span className="ml-2 text-xs text-destructive">已禁用</span>}
+                  {r.isBlocked && (
+                    <span className="ml-2 text-xs text-destructive">
+                      已禁用
+                    </span>
+                  )}
                 </TableCell>
-                <TableCell className="text-right font-mono tabular-nums">{formatNumber(r.count)}</TableCell>
-                <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                <TableCell className="text-right font-mono tabular-nums">
+                  {formatNumber(r.count)}
+                </TableCell>
+                <TableCell
+                  className="text-center"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <Switch
                     checked={r.isBlocked}
                     disabled={!r.blockable}

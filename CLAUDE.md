@@ -45,7 +45,7 @@ docker compose up -d
 - **请求分流** (`handler/random.rs::dispatch`): `/api/*` 走路由; 其余路径若正好是启用端点的 `url` → 随机跳转, 否则交给 `rrstatic` 托管前端 (`/admin/*` 登记为动态路由, 其它未知路径 404)
 - **随机端点链路**: 仅浏览器 (`uautil::is_browser`) → Referer 黑名单 403 → 按 IP 限流 (20/s, 突发 40) → 记来源统计 → 解析 → 302 + `Cache-Control: no-store`; 总预算 10 秒
 - **解析** (`service/random.rs`): 内存快照 (`service/catalog.rs`, 管理端写操作后整体 reload) 找端点 → 数据源随机排序逐个尝试, 第一个成功即返回 (单个上游故障自动兜底) → 先端点规则后全局规则做文本替换; `endpoint` 类型引用其它端点, 最多嵌套 5 层
-- **数据源**: `manual` / `lankong` / `s3` 是列表型, 拉取结果进 `service/url_cache.rs` 内存缓存 (同一数据源的拉取串行; 普通读取复用排队期间的结果, 强制刷新一定按最新配置重拉; 拉取在独立任务中执行); `api_get` / `api_post` / `endpoint` 每次实时取。S3 用手写 SigV4 ListObjects (v1/v2), 不引 AWS SDK
+- **数据源**: `manual` / `lankong` / `s3` 是列表型, 拉取结果进 `service/url_cache.rs` 内存缓存 (同一数据源的拉取串行; 普通读取复用排队期间的结果, 强制刷新一定按最新配置重拉; 拉取在独立任务中执行); 每次成功拉取后整份落盘 `data/url-cache.json`, 启动时按数据源配置摘要恢复, 重启不重拉。解析时未就绪的列表型数据源转后台预热, 先用同端点已就绪的数据源, 别无选择才等待; `api_get` / `api_post` / `endpoint` 每次实时取。S3 用手写 SigV4 ListObjects (v1/v2), 不引 AWS SDK
 - **对接配置** (`service/connections.rs`): 兰空 (Token、接口地址) 与 S3 (端点、桶、密钥、域名等) 的连接信息集中存 `connections` 表 (camelCase JSON); 数据源只填相册 ID / 目录 / 后缀并引用它, 保存时由 `resolve_source_config` 合并连接字段入库; 对接配置修改后改写所有引用的数据源并后台重拉; 有引用不能删除; 接口回显时密钥置空只给末 4 位, 编辑留空沿用原值, 数据源视图去掉连接字段 (`strip_for_view`); `POST /connections/import` 从现有数据源提取并归并
 - **预加载** (`service/preloader.rs`): 启动后与每 30 分钟检查, 未缓存的拉取, 兰空 / S3 超过 24 小时强制刷新, 并发 5
 - **来源统计** (`service/domain_stats.rs`): 内存按 (domain, path) 累加, 每分钟 upsert 到 `domain_stats` 与 `daily_domain_stats`, 每日表保留 90 天; 查询合并未落库部分

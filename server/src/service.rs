@@ -54,7 +54,24 @@ impl Services {
         let settings = Arc::new(Settings::new(db.clone()));
         let catalog = Arc::new(catalog::Catalog::new(db.clone()));
         catalog.reload().await?;
-        let cache = url_cache::UrlCache::new(db.clone(), http.clone(), settings.clone());
+        let cache = url_cache::UrlCache::new(
+            db.clone(),
+            http.clone(),
+            settings.clone(),
+            cfg.data_dir.join("url-cache.json"),
+        );
+        let list_sources: Vec<(i64, String)> = sqlx::query_as(
+            "SELECT id, config FROM data_sources
+             WHERE deleted_at IS NULL AND is_active = 1 AND type IN ('manual', 'lankong', 's3')",
+        )
+        .fetch_all(&db)
+        .await?;
+        let restored = cache.restore(&list_sources).await;
+        tracing::info!(
+            restored,
+            total = list_sources.len(),
+            "url cache restored from disk"
+        );
         let resolver = random::Resolver::new(catalog.clone(), cache.clone(), http.clone());
         let domain_stats = Arc::new(domain_stats::DomainStats::new(db.clone()));
         domain_stats.reload_blocked().await?;

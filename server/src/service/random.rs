@@ -67,9 +67,19 @@ impl Resolver {
             }
             let mut order: Vec<&Arc<SourceEntry>> = entry.sources.iter().collect();
             order.shuffle(&mut rand::rng());
+            // 列表型数据源还没加载好 (冷启动 / 刚改配置) 时不让请求干等: 有其它可用数据源就先用它们,
+            // 未就绪的在后台加载; 只有别无选择时才等待加载 (受 10 秒总预算约束)
+            let (ready, cold): (Vec<_>, Vec<_>) = order
+                .into_iter()
+                .partition(|s| s.kind.is_realtime() || self.cache.get(s.id).is_some());
+            if !ready.is_empty() {
+                for s in &cold {
+                    self.cache.warm(s.id, s.kind, &s.config);
+                }
+            }
 
             let mut last_err = String::new();
-            for source in order {
+            for source in ready.into_iter().chain(cold) {
                 match self.resolve_source(&snap, source, depth).await {
                     Ok(url) => return Ok(apply_rules(url, &entry.rules, &snap.global_rules)),
                     Err(e) => {

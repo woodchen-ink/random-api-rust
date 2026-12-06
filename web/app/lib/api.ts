@@ -25,7 +25,7 @@ const MSG_TEXT: Record<string, string> = {
   "config is required": "请填写数据源配置",
   "config does not match data source type": "配置格式与数据源类型不匹配",
   "lankong config requires api_token and album_ids":
-    "请填写兰空 Token 和至少一个相册 ID",
+    "请填写兰空 Token 并至少选择一个相册",
   "api config requires an http(s) url": "请填写以 http(s) 开头的接口地址",
   "endpoint config requires endpoint_ids": "请至少选择一个端点",
   "s3 config requires endpoint and bucket_name":

@@ -15,6 +15,7 @@ use tokio::sync::Mutex as AsyncMutex;
 
 use super::fetch;
 use super::settings::{LANKONG_MAX_RETRIES, Settings};
+use super::sync_progress::{Reporter, SyncProgress, SyncTracker};
 use crate::model::SourceType;
 use crate::pkg::dbtime;
 
@@ -50,6 +51,8 @@ struct Inner {
     warming: Mutex<HashSet<i64>>,
     /// 落盘串行化, 并发拉取完成时不会交错写同一个文件
     disk_lock: AsyncMutex<()>,
+    /// 各数据源最近一次拉取的进度
+    progress: SyncTracker,
 }
 
 /// 数据源配置摘要; 配置变了旧列表就不再可用
@@ -74,6 +77,7 @@ impl UrlCache {
                 inflight: Mutex::new(HashMap::new()),
                 warming: Mutex::new(HashSet::new()),
                 disk_lock: AsyncMutex::new(()),
+                progress: SyncTracker::default(),
             }),
         }
     }
@@ -95,6 +99,33 @@ impl UrlCache {
         if let Ok(mut m) = self.inner.lists.lock() {
             m.remove(&source_id);
         }
+    }
+
+    /// 数据源删除后清掉其缓存与同步进度
+    pub fn forget(&self, source_id: i64) {
+        self.invalidate(source_id);
+        self.inner.progress.forget(source_id);
+    }
+
+    /// 各数据源最近一次拉取的进度 (含正在进行的)
+    pub fn progress(&self) -> Vec<SyncProgress> {
+        self.inner.progress.snapshot()
+    }
+
+    /// 数据源是否正在拉取
+    pub fn syncing(&self, source_id: i64) -> bool {
+        self.inner.progress.running(source_id)
+    }
+
+    /// 后台强制重新拉取, 不等待结果; 进度与结果见 [`Self::progress`]
+    pub fn refresh(&self, source_id: i64, kind: SourceType, config: &str) {
+        let this = self.clone();
+        let config = config.to_owned();
+        tokio::spawn(async move {
+            if let Err(e) = this.load(source_id, kind, &config, true).await {
+                tracing::warn!(source_id, error = %e, "refresh data source failed");
+            }
+        });
     }
 
     /// 缓存条目数与 URL 总数, 用于健康检查
@@ -212,7 +243,10 @@ impl UrlCache {
         }
 
         let started = std::time::Instant::now();
-        let urls = self.fetch(kind, config).await?;
+        let rep = self.inner.progress.start(source_id);
+        let result = self.fetch(kind, config, &rep).await;
+        rep.finish(result.as_ref().map(Vec::len).map_err(String::as_str));
+        let urls = result?;
         tracing::info!(
             source_id,
             kind = kind.as_str(),
@@ -280,15 +314,24 @@ impl UrlCache {
         }
     }
 
-    async fn fetch(&self, kind: SourceType, config: &str) -> fetch::FetchResult<Vec<String>> {
+    async fn fetch(
+        &self,
+        kind: SourceType,
+        config: &str,
+        rep: &Reporter,
+    ) -> fetch::FetchResult<Vec<String>> {
         let http = &self.inner.http;
         match kind {
-            SourceType::Manual => Ok(fetch::manual::parse(config)),
+            SourceType::Manual => {
+                let urls = fetch::manual::parse(config);
+                rep.page(1, 1, urls.len());
+                Ok(urls)
+            }
             SourceType::Lankong => {
                 let retries = self.inner.settings.get_u32(LANKONG_MAX_RETRIES, 7).await;
-                fetch::lankong::fetch(http, config, retries).await
+                fetch::lankong::fetch(http, config, retries, rep).await
             }
-            SourceType::S3 => fetch::s3::fetch(http, config).await,
+            SourceType::S3 => fetch::s3::fetch(http, config, rep).await,
             SourceType::ApiGet | SourceType::ApiPost | SourceType::Endpoint => {
                 Err(format!("{} is realtime, not cacheable", kind.as_str()))
             }

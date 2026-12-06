@@ -46,8 +46,12 @@ pub fn parse(raw: &str) -> Option<DateTime<Utc>> {
 
 /// 数据库时间文本转对外 RFC3339 (业务时区); 无法解析时返回 `None`
 pub fn to_rfc3339(raw: Option<&str>) -> Option<String> {
-    raw.and_then(parse)
-        .map(|t| timex::in_loc(&t).to_rfc3339_opts(SecondsFormat::Secs, true))
+    raw.and_then(parse).map(|t| rfc3339(&t))
+}
+
+/// 时间转对外 RFC3339 (业务时区, 精确到秒)
+pub fn rfc3339(t: &DateTime<Utc>) -> String {
+    timex::in_loc(t).to_rfc3339_opts(SecondsFormat::Secs, true)
 }
 
 /// 业务时区的今天, `YYYY-MM-DD`

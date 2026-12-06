@@ -7,6 +7,7 @@ use serde::Serialize;
 use super::AppState;
 use super::error::{ApiResult, Json};
 use crate::pkg::dbtime;
+use crate::service::browse::{self, BrowseInput, BrowseItem};
 use crate::service::connections::{
     self, ConnectionConfig, ConnectionInput, ConnectionWithUsage, ImportResult,
 };
@@ -96,4 +97,12 @@ pub async fn import(State(app): State<AppState>) -> ApiResult<ImportResult> {
     Ok(resputil::ok(
         connections::import_from_sources(&app.services).await?,
     ))
+}
+
+/// 列出兰空相册 / S3 目录, 供数据源表单勾选
+pub async fn browse(
+    State(app): State<AppState>,
+    Json(input): Json<BrowseInput>,
+) -> ApiResult<Vec<BrowseItem>> {
+    Ok(resputil::ok(browse::browse(&app.services, input).await?))
 }

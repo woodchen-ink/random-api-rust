@@ -192,7 +192,7 @@ pub async fn delete(s: &Services, id: i64) -> ServiceResult<()> {
         .await?;
     tx.commit().await?;
     for sid in source_ids {
-        s.cache.invalidate(sid);
+        s.cache.forget(sid);
     }
     s.catalog.reload().await?;
     Ok(())

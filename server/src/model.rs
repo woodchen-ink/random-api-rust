@@ -168,10 +168,31 @@ pub struct S3Config {
     pub remove_bucket: bool,
     #[serde(default)]
     pub custom_domain: String,
+    /// 要提取的目录 (可多个), 如 `img/cat`; 为空时看旧版 `folder_path`
+    #[serde(default)]
+    pub folder_paths: Vec<String>,
+    /// 旧版单个目录, 仅读取兼容
     #[serde(default)]
     pub folder_path: String,
     #[serde(default)]
     pub include_subfolders: bool,
     #[serde(default)]
     pub file_extensions: Vec<String>,
+}
+
+impl S3Config {
+    /// 实际要拉取的目录 (去掉首尾斜杠); 空串表示整个存储桶
+    pub fn folders(&self) -> Vec<String> {
+        let out: Vec<String> = self
+            .folder_paths
+            .iter()
+            .map(|p| p.trim().trim_matches('/').to_owned())
+            .filter(|p| !p.is_empty())
+            .collect();
+        if out.is_empty() {
+            vec![self.folder_path.trim().trim_matches('/').to_owned()]
+        } else {
+            out
+        }
+    }
 }

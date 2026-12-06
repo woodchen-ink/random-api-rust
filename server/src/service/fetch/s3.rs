@@ -2,6 +2,7 @@
 //!
 //! 只需要列对象这一个只读调用, 手写签名比引入完整 AWS SDK 轻得多。
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use chrono::Utc;
@@ -13,6 +14,7 @@ use url::Url;
 
 use super::FetchResult;
 use crate::model::S3Config;
+use crate::service::sync_progress::Reporter;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_PAGES: usize = 1000;
@@ -38,6 +40,7 @@ const PATH_SEGMENT: &AsciiSet = &AWS_ENCODE
 struct ListResult {
     is_truncated: bool,
     contents: Vec<Object>,
+    common_prefixes: Vec<CommonPrefix>,
     next_continuation_token: Option<String>,
     next_marker: Option<String>,
 }
@@ -48,7 +51,24 @@ struct Object {
     key: String,
 }
 
-pub async fn fetch(http: &reqwest::Client, raw_config: &str) -> FetchResult<Vec<String>> {
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct CommonPrefix {
+    prefix: String,
+}
+
+/// 一次列举的结果: 对象 key 与 (带分隔符时的) 下一级目录前缀
+#[derive(Default)]
+struct Listing {
+    keys: Vec<String>,
+    prefixes: Vec<String>,
+}
+
+pub async fn fetch(
+    http: &reqwest::Client,
+    raw_config: &str,
+    rep: &Reporter,
+) -> FetchResult<Vec<String>> {
     let cfg: S3Config =
         serde_json::from_str(raw_config).map_err(|e| format!("invalid s3 config: {e}"))?;
     for (v, name) in [
@@ -61,19 +81,74 @@ pub async fn fetch(http: &reqwest::Client, raw_config: &str) -> FetchResult<Vec<
             return Err(format!("s3 config missing {name}"));
         }
     }
-    let keys = list_keys(http, &cfg).await?;
     let exts = normalized_extensions(&cfg.file_extensions);
-    Ok(keys
-        .into_iter()
-        .filter(|k| !k.ends_with('/'))
-        .filter(|k| {
-            exts.is_empty()
-                || exts
-                    .iter()
-                    .any(|e| k.to_ascii_lowercase().ends_with(e.as_str()))
-        })
-        .map(|k| public_url(&k, &cfg))
+    // 逐个目录列举; 选了多个目录时按目录上报进度, 目录有重叠时去重
+    let folders = cfg.folders();
+    let mut seen = HashSet::new();
+    let mut urls = Vec::new();
+    for (i, folder) in folders.iter().enumerate() {
+        if folders.len() > 1 {
+            rep.group(folder, i + 1, folders.len());
+        }
+        let listing = list(
+            http,
+            &cfg,
+            &folder_prefix(folder),
+            !cfg.include_subfolders,
+            MAX_PAGES,
+            rep,
+        )
+        .await
+        .map_err(|e| format!("list {folder:?}: {e}"))?;
+        for key in listing.keys {
+            if key.ends_with('/') {
+                continue;
+            }
+            let lower = key.to_ascii_lowercase();
+            if !exts.is_empty() && !exts.iter().any(|e| lower.ends_with(e.as_str())) {
+                continue;
+            }
+            let url = public_url(&key, &cfg);
+            if seen.insert(url.clone()) {
+                urls.push(url);
+            }
+        }
+    }
+    Ok(urls)
+}
+
+/// 列出 `prefix` 下一级目录 (完整路径, 不带首尾斜杠), 供后台勾选
+pub async fn list_folders(
+    http: &reqwest::Client,
+    cfg: &S3Config,
+    prefix: &str,
+    max_pages: usize,
+) -> FetchResult<Vec<String>> {
+    let listing = list(
+        http,
+        cfg,
+        &folder_prefix(prefix),
+        true,
+        max_pages,
+        &Reporter::none(),
+    )
+    .await?;
+    Ok(listing
+        .prefixes
+        .iter()
+        .map(|p| p.trim_matches('/').to_owned())
+        .filter(|p| !p.is_empty())
         .collect())
+}
+
+/// 目录路径转为列举前缀: 去掉首尾斜杠, 非空时以 `/` 结尾
+pub fn folder_prefix(folder: &str) -> String {
+    let p = folder.trim().trim_matches('/');
+    if p.is_empty() {
+        String::new()
+    } else {
+        format!("{p}/")
+    }
 }
 
 fn normalized_extensions(raw: &[String]) -> Vec<String> {
@@ -100,7 +175,15 @@ fn endpoint_url(raw: &str) -> FetchResult<Url> {
     Url::parse(&with_scheme).map_err(|e| format!("invalid s3 endpoint: {e}"))
 }
 
-async fn list_keys(http: &reqwest::Client, cfg: &S3Config) -> FetchResult<Vec<String>> {
+/// 按前缀分页列举; 每列完一页上报一次进度 (S3 不给总页数, 只报已列页数与对象数)
+async fn list(
+    http: &reqwest::Client,
+    cfg: &S3Config,
+    prefix: &str,
+    delimited: bool,
+    max_pages: usize,
+    rep: &Reporter,
+) -> FetchResult<Listing> {
     let endpoint = endpoint_url(&cfg.endpoint)?;
     let host = endpoint.host_str().ok_or("s3 endpoint has no host")?;
     let host = match endpoint.port() {
@@ -120,19 +203,14 @@ async fn list_keys(http: &reqwest::Client, cfg: &S3Config) -> FetchResult<Vec<St
     } else {
         cfg.region.trim()
     };
-
-    let mut prefix = cfg.folder_path.trim().trim_start_matches('/').to_owned();
-    if !prefix.is_empty() && !prefix.ends_with('/') {
-        prefix.push('/');
-    }
     let v1 = cfg.list_objects_version.eq_ignore_ascii_case("v1");
 
-    let mut keys = Vec::new();
+    let mut out = Listing::default();
     let mut token: Option<String> = None;
-    for _ in 0..MAX_PAGES {
+    for page_no in 1..=max_pages {
         let mut query: Vec<(&str, String)> =
-            vec![("max-keys", "1000".into()), ("prefix", prefix.clone())];
-        if !cfg.include_subfolders {
+            vec![("max-keys", "1000".into()), ("prefix", prefix.to_owned())];
+        if delimited {
             query.push(("delimiter", "/".into()));
         }
         if v1 {
@@ -147,10 +225,17 @@ async fn list_keys(http: &reqwest::Client, cfg: &S3Config) -> FetchResult<Vec<St
         }
 
         let page = list_page(http, &endpoint, &host, &canonical_uri, region, &query, cfg).await?;
-        let last_key = page.contents.last().map(|o| o.key.clone());
-        keys.extend(page.contents.into_iter().map(|o| o.key));
+        let last_key = page
+            .contents
+            .last()
+            .map(|o| o.key.clone())
+            .or_else(|| page.common_prefixes.last().map(|p| p.prefix.clone()));
+        rep.page(page_no as u32, 0, page.contents.len());
+        out.keys.extend(page.contents.into_iter().map(|o| o.key));
+        out.prefixes
+            .extend(page.common_prefixes.into_iter().map(|p| p.prefix));
         if !page.is_truncated {
-            return Ok(keys);
+            return Ok(out);
         }
         token = if v1 {
             page.next_marker.or(last_key)
@@ -158,10 +243,10 @@ async fn list_keys(http: &reqwest::Client, cfg: &S3Config) -> FetchResult<Vec<St
             page.next_continuation_token
         };
         if token.is_none() {
-            return Ok(keys);
+            return Ok(out);
         }
     }
-    Err(format!("s3 listing exceeded {MAX_PAGES} pages"))
+    Err(format!("s3 listing exceeded {max_pages} pages"))
 }
 
 async fn list_page(
@@ -313,6 +398,27 @@ mod tests {
             public_url("pics/x.png", &c),
             "https://cdn.example.com/img/x.png"
         );
+    }
+
+    #[test]
+    fn folders_and_prefix() {
+        let mut c = cfg();
+        assert_eq!(c.folders(), vec![""]);
+        c.folder_path = "/img/".into();
+        assert_eq!(c.folders(), vec!["img"]);
+        c.folder_paths = vec!["a/".into(), " /b/c ".into(), "/".into()];
+        assert_eq!(c.folders(), vec!["a", "b/c"]);
+        assert_eq!(folder_prefix(""), "");
+        assert_eq!(folder_prefix("/img/"), "img/");
+    }
+
+    #[test]
+    fn parse_common_prefixes() {
+        let xml = r#"<ListBucketResult><IsTruncated>false</IsTruncated>
+<CommonPrefixes><Prefix>img/cat/</Prefix></CommonPrefixes><CommonPrefixes><Prefix>img/dog/</Prefix></CommonPrefixes></ListBucketResult>"#;
+        let r: ListResult = quick_xml::de::from_str(xml).unwrap();
+        assert_eq!(r.common_prefixes.len(), 2);
+        assert_eq!(r.common_prefixes[1].prefix, "img/dog/");
     }
 
     #[test]

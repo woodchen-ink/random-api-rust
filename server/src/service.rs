@@ -1,6 +1,7 @@
 //! 业务服务层; [`Services`] 汇总全部服务, 作为 Axum 应用状态共享
 
 pub mod auth;
+pub mod browse;
 pub mod call_stats;
 pub mod catalog;
 pub mod connections;
@@ -14,6 +15,7 @@ pub mod random;
 pub mod rules;
 pub mod settings;
 pub mod sources;
+pub mod sync_progress;
 pub mod url_cache;
 
 use std::sync::Arc;
@@ -28,6 +30,8 @@ use crate::config::Config;
 pub struct Services {
     pub cfg: Arc<Config>,
     pub db: SqlitePool,
+    /// 共享的出站 HTTP 客户端 (后台浏览上游相册 / 目录等)
+    pub http: reqwest::Client,
     pub settings: Arc<Settings>,
     pub catalog: Arc<catalog::Catalog>,
     pub cache: url_cache::UrlCache,
@@ -76,11 +80,12 @@ impl Services {
         let domain_stats = Arc::new(domain_stats::DomainStats::new(db.clone()));
         domain_stats.reload_blocked().await?;
         let call_stats = Arc::new(call_stats::CallStats::load(cfg.data_dir.join("stats.json")));
-        let auth = auth::Auth::new(cfg.clone(), http);
+        let auth = auth::Auth::new(cfg.clone(), http.clone());
 
         Ok(Arc::new(Self {
             cfg,
             db,
+            http,
             settings,
             catalog,
             cache,

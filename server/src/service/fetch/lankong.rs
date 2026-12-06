@@ -6,6 +6,7 @@ use serde::Deserialize;
 
 use super::FetchResult;
 use crate::model::LankongConfig;
+use crate::service::sync_progress::Reporter;
 
 const DEFAULT_BASE_URL: &str = "https://img.czl.net/api/v1/images";
 const PAGE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -50,6 +51,7 @@ pub async fn fetch(
     http: &reqwest::Client,
     raw_config: &str,
     max_retries: u32,
+    rep: &Reporter,
 ) -> FetchResult<Vec<String>> {
     let cfg: LankongConfig =
         serde_json::from_str(raw_config).map_err(|e| format!("invalid lankong config: {e}"))?;
@@ -61,8 +63,9 @@ pub async fn fetch(
 
     let mut all = Vec::new();
     let mut failed_albums = 0usize;
-    for album in &cfg.album_ids {
-        match fetch_album(http, base, album, &cfg.api_token, max_retries).await {
+    for (i, album) in cfg.album_ids.iter().enumerate() {
+        rep.group(album, i + 1, cfg.album_ids.len());
+        match fetch_album(http, base, album, &cfg.api_token, max_retries, rep).await {
             Ok(urls) => {
                 tracing::info!(album = %album, count = urls.len(), "lankong album fetched");
                 all.extend(urls);
@@ -85,15 +88,24 @@ async fn fetch_album(
     album: &str,
     token: &str,
     max_retries: u32,
+    rep: &Reporter,
 ) -> FetchResult<Vec<String>> {
-    let first = fetch_page_with_retry(http, base, album, 1, token, max_retries).await?;
+    let first = fetch_page_with_retry(http, base, album, 1, token, max_retries, rep).await?;
     let last_page = first.last_page.max(1);
     let mut urls: Vec<String> = collect(first);
+    rep.page(1, last_page, urls.len());
     for page in 2..=last_page {
-        match fetch_page_with_retry(http, base, album, page, token, max_retries).await {
-            Ok(data) => urls.extend(collect(data)),
+        match fetch_page_with_retry(http, base, album, page, token, max_retries, rep).await {
+            Ok(data) => {
+                let got = collect(data);
+                rep.page(page, last_page, got.len());
+                urls.extend(got);
+            }
             // 单页失败不放弃整个相册, 与 Go 版一致
-            Err(e) => tracing::warn!(album, page, error = %e, "lankong page failed"),
+            Err(e) => {
+                rep.page(page, last_page, 0);
+                tracing::warn!(album, page, error = %e, "lankong page failed");
+            }
         }
     }
     Ok(urls)
@@ -114,6 +126,7 @@ async fn fetch_page_with_retry(
     page: u32,
     token: &str,
     max_retries: u32,
+    rep: &Reporter,
 ) -> FetchResult<PageData> {
     let mut attempt: u32 = 0;
     loop {
@@ -135,6 +148,7 @@ async fn fetch_page_with_retry(
             PageError::Other(_) => Duration::from_secs(u64::from(attempt) + 1),
         };
         tracing::debug!(album, page, attempt, ?delay, "lankong retry");
+        rep.retry(chrono::Utc::now() + delay);
         tokio::time::sleep(delay).await;
         attempt += 1;
     }

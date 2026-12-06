@@ -13,6 +13,7 @@ import {
 import { Switch } from "~/components/ui/switch"
 import { Textarea } from "~/components/ui/textarea"
 import type { Connection, Endpoint, SourceType } from "~/lib/types"
+import { RemotePicker } from "./remote-picker"
 
 /**
  * 各类型配置的编辑草稿, 所有类型共用一份 (切换类型时已填字段不丢);
@@ -23,7 +24,7 @@ export interface ConfigDraft {
   connectionId: number | null
   manualText: string
   apiToken: string
-  albumIds: string
+  albumIds: string[]
   baseUrl: string
   url: string
   method: string
@@ -40,7 +41,8 @@ export interface ConfigDraft {
   usePathStyle: boolean
   removeBucket: boolean
   customDomain: string
-  folderPath: string
+  /** S3 目录, 不带首尾斜杠; 为空拉取整个存储桶 */
+  folderPaths: string[]
   includeSubfolders: boolean
   fileExtensions: string
 }
@@ -49,7 +51,7 @@ const EMPTY: ConfigDraft = {
   connectionId: null,
   manualText: "",
   apiToken: "",
-  albumIds: "",
+  albumIds: [],
   baseUrl: "",
   url: "",
   method: "GET",
@@ -66,10 +68,12 @@ const EMPTY: ConfigDraft = {
   usePathStyle: false,
   removeBucket: false,
   customDomain: "",
-  folderPath: "",
+  folderPaths: [],
   includeSubfolders: true,
   fileExtensions: "",
 }
+
+const trimSlash = (s: string) => s.trim().replace(/^\/+|\/+$/g, "")
 
 const splitList = (s: string) =>
   s
@@ -99,8 +103,8 @@ export function draftFromConfig(type: SourceType, raw: string): ConfigDraft {
     d.manualText = (c.urls as unknown[]).map(str).join("\n")
   d.apiToken = str(c.api_token)
   d.albumIds = Array.isArray(c.album_ids)
-    ? (c.album_ids as unknown[]).map(String).join(", ")
-    : ""
+    ? (c.album_ids as unknown[]).map(String).filter(Boolean)
+    : []
   d.baseUrl = str(c.base_url)
   d.url = str(c.url)
   d.method = str(c.method) || d.method
@@ -124,7 +128,11 @@ export function draftFromConfig(type: SourceType, raw: string): ConfigDraft {
   d.usePathStyle = c.use_path_style === true
   d.removeBucket = c.remove_bucket === true
   d.customDomain = str(c.custom_domain)
-  d.folderPath = str(c.folder_path)
+  // 旧版只有单个 folder_path, 新版为 folder_paths 数组
+  const folders = Array.isArray(c.folder_paths)
+    ? (c.folder_paths as unknown[]).map(str)
+    : [str(c.folder_path)]
+  d.folderPaths = folders.map(trimSlash).filter(Boolean)
   d.includeSubfolders = c.include_subfolders !== false
   d.fileExtensions = Array.isArray(c.file_extensions)
     ? (c.file_extensions as unknown[]).map(str).join(", ")
@@ -145,11 +153,11 @@ export function draftToConfig(type: SourceType, d: ConfigDraft): string {
       if (d.connectionId !== null)
         return JSON.stringify({
           connection_id: d.connectionId,
-          album_ids: splitList(d.albumIds),
+          album_ids: d.albumIds,
         })
       return JSON.stringify({
         api_token: d.apiToken.trim(),
-        album_ids: splitList(d.albumIds),
+        album_ids: d.albumIds,
         base_url: d.baseUrl.trim(),
       })
     case "api_get":
@@ -173,7 +181,7 @@ export function draftToConfig(type: SourceType, d: ConfigDraft): string {
       if (d.connectionId !== null)
         return JSON.stringify({
           connection_id: d.connectionId,
-          folder_path: d.folderPath.trim(),
+          folder_paths: d.folderPaths,
           include_subfolders: d.includeSubfolders,
           file_extensions: splitList(d.fileExtensions),
         })
@@ -187,7 +195,7 @@ export function draftToConfig(type: SourceType, d: ConfigDraft): string {
         use_path_style: d.usePathStyle,
         remove_bucket: d.removeBucket,
         custom_domain: d.customDomain.trim(),
-        folder_path: d.folderPath.trim(),
+        folder_paths: d.folderPaths,
         include_subfolders: d.includeSubfolders,
         file_extensions: splitList(d.fileExtensions),
       })
@@ -236,11 +244,7 @@ export function ConfigFields({
             onChange={onChange}
             connections={connections}
           />
-          {d.connectionId !== null ? (
-            <Field label="相册 ID" hint="多个用逗号或空格分隔">
-              <Input required placeholder="12, 18" {...text("albumIds")} />
-            </Field>
-          ) : (
+          {d.connectionId === null && (
             <Grid>
               <Field label="API Token" wide>
                 <Input
@@ -249,9 +253,6 @@ export function ConfigFields({
                   required
                   {...text("apiToken")}
                 />
-              </Field>
-              <Field label="相册 ID" hint="多个用逗号或空格分隔">
-                <Input required placeholder="12, 18" {...text("albumIds")} />
               </Field>
               <Field
                 label="接口地址"
@@ -264,6 +265,18 @@ export function ConfigFields({
               </Field>
             </Grid>
           )}
+          <Field
+            label="相册"
+            hint="可选一个或多个，每次随机时从所选相册的全部图片中取"
+          >
+            <RemotePicker
+              kind="lankong"
+              draft={d}
+              value={d.albumIds}
+              onChange={(v) => set("albumIds", v)}
+              defaultOpen
+            />
+          </Field>
         </div>
       )
     case "api_get":
@@ -346,14 +359,10 @@ export function ConfigFields({
               onChange={onChange}
               connections={connections}
             />
-            <Grid>
-              <Field label="目录" hint="如 /img，留空为整个存储桶">
-                <Input {...text("folderPath")} />
-              </Field>
-              <Field label="文件后缀" hint="如 jpg, png, webp；留空不过滤">
-                <Input {...text("fileExtensions")} />
-              </Field>
-            </Grid>
+            <S3Folders draft={d} onChange={(v) => set("folderPaths", v)} />
+            <Field label="文件后缀" hint="如 jpg, png, webp；留空不过滤">
+              <Input {...text("fileExtensions")} />
+            </Field>
             <Toggle
               label="包含子目录"
               checked={d.includeSubfolders}
@@ -407,23 +416,17 @@ export function ConfigFields({
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="目录" hint="如 /img，留空为整个存储桶">
-              <Input {...text("folderPath")} />
-            </Field>
             <Field label="文件后缀" hint="如 jpg, png, webp；留空不过滤">
               <Input {...text("fileExtensions")} />
             </Field>
-            <Field
-              label="自定义访问域名"
-              hint="生成的地址使用该域名，可带路径"
-              wide
-            >
+            <Field label="自定义访问域名" hint="生成的地址使用该域名，可带路径">
               <Input
                 placeholder="https://cdn.example.com"
                 {...text("customDomain")}
               />
             </Field>
           </Grid>
+          <S3Folders draft={d} onChange={(v) => set("folderPaths", v)} />
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <Toggle
               label="包含子目录"
@@ -444,6 +447,29 @@ export function ConfigFields({
         </div>
       )
   }
+}
+
+function S3Folders({
+  draft,
+  onChange,
+}: {
+  draft: ConfigDraft
+  onChange: (v: string[]) => void
+}) {
+  return (
+    <Field
+      label="目录"
+      hint="可选一个或多个，点目录右侧箭头进入下一层；不选则拉取整个存储桶"
+    >
+      <RemotePicker
+        kind="s3"
+        draft={draft}
+        value={draft.folderPaths}
+        onChange={onChange}
+        defaultOpen
+      />
+    </Field>
+  )
 }
 
 function Grid({ children }: { children: ReactNode }) {

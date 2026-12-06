@@ -2,12 +2,14 @@
 
 use axum::extract::{Path, State};
 use rust_web_utils::resputil;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::error::{ApiResult, Json};
 use super::{AppState, EndpointView, SourceView};
+use crate::pkg::dbtime;
 use crate::service::endpoints::{self, EndpointInput, SortItem};
 use crate::service::sources::{self, SourceInput};
+use crate::service::sync_progress::SyncProgress;
 
 pub async fn list(State(app): State<AppState>) -> ApiResult<Vec<EndpointView>> {
     let s = &app.services;
@@ -129,4 +131,57 @@ pub async fn sync_source(
     let s = &app.services;
     let row = sources::sync(s, id).await?;
     Ok(resputil::ok(SourceView::new(row, &s.cache)))
+}
+
+/// 数据源最近一次拉取的进度; `running` 为 false 时 `urlCount` / `error` 二选一给出结果
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncProgressView {
+    source_id: i64,
+    running: bool,
+    started_at: String,
+    finished_at: Option<String>,
+    /// 兰空当前相册与序号 (从 1 开始); S3 单目录 / 手动为空
+    group: String,
+    group_index: usize,
+    group_count: usize,
+    /// 当前分组已完成页数与总页数; 总页数未知 (S3) 为 0
+    page: u32,
+    page_count: u32,
+    collected: usize,
+    retry_at: Option<String>,
+    url_count: Option<usize>,
+    error: String,
+}
+
+impl From<SyncProgress> for SyncProgressView {
+    fn from(p: SyncProgress) -> Self {
+        Self {
+            source_id: p.source_id,
+            running: p.running,
+            started_at: dbtime::rfc3339(&p.started_at),
+            finished_at: p.finished_at.as_ref().map(dbtime::rfc3339),
+            group: p.group,
+            group_index: p.group_index,
+            group_count: p.group_count,
+            page: p.page,
+            page_count: p.page_count,
+            collected: p.collected,
+            retry_at: p.retry_at.as_ref().map(dbtime::rfc3339),
+            url_count: p.url_count,
+            error: p.error,
+        }
+    }
+}
+
+/// 各列表型数据源最近一次拉取的进度, 前端轮询
+pub async fn sync_progress(State(app): State<AppState>) -> ApiResult<Vec<SyncProgressView>> {
+    Ok(resputil::ok(
+        app.services
+            .cache
+            .progress()
+            .into_iter()
+            .map(SyncProgressView::from)
+            .collect(),
+    ))
 }

@@ -158,31 +158,21 @@ pub async fn delete(s: &Services, id: i64) -> ServiceResult<()> {
     if n == 0 {
         return Err(ServiceError::NotFound("data source not found"));
     }
-    s.cache.invalidate(id);
+    s.cache.forget(id);
     s.catalog.reload().await?;
     Ok(())
 }
 
-/// 立即重新拉取列表型数据源并等待完成; 实时类型无需同步, 直接返回
+/// 后台重新拉取列表型数据源, 不等待结果 (进度见 `UrlCache::progress`); 已在拉取中不再排队; 实时类型无需同步
 pub async fn sync(s: &Services, id: i64) -> ServiceResult<DataSourceRow> {
     let row = get(s, id).await?;
     let kind = row
         .source_type()
         .ok_or(ServiceError::Invalid("unsupported data source type"))?;
-    if kind.is_realtime() {
-        return Ok(row);
+    if !kind.is_realtime() && !s.cache.syncing(row.id) {
+        s.cache.refresh(row.id, kind, &row.config);
     }
-    let urls = s
-        .cache
-        .load(row.id, kind, &row.config, true)
-        .await
-        .map_err(ServiceError::Upstream)?;
-    if urls.is_empty() {
-        return Err(ServiceError::Upstream(format!(
-            "data source {id} returned no url"
-        )));
-    }
-    get(s, id).await
+    Ok(row)
 }
 
 /// 配置变更后: 旧缓存作废、快照重建, 启用的列表型数据源后台预热

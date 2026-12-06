@@ -34,6 +34,10 @@ pub fn build(state: AppState) -> Router {
             get(admin_endpoints::list_sources).post(admin_endpoints::create_source),
         )
         .route(
+            "/data-sources/sync-progress",
+            get(admin_endpoints::sync_progress),
+        )
+        .route(
             "/data-sources/{id}",
             put(admin_endpoints::update_source).delete(admin_endpoints::delete_source),
         )
@@ -54,6 +58,7 @@ pub fn build(state: AppState) -> Router {
             get(admin_connections::list).post(admin_connections::create),
         )
         .route("/connections/import", post(admin_connections::import))
+        .route("/connections/browse", post(admin_connections::browse))
         .route(
             "/connections/{id}",
             put(admin_connections::update).delete(admin_connections::delete),

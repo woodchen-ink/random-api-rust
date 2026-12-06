@@ -58,7 +58,7 @@ pub struct ConnectionConfig {
 }
 
 impl ConnectionConfig {
-    fn trimmed(mut self) -> Self {
+    pub(super) fn trimmed(mut self) -> Self {
         for f in [
             &mut self.api_token,
             &mut self.base_url,
@@ -202,13 +202,13 @@ pub struct ConnectionInput {
 
 const SELECT: &str = "SELECT id, name, kind, config, created_at, updated_at FROM connections";
 
-fn parse_kind(raw: &str) -> ServiceResult<SourceType> {
+pub(super) fn parse_kind(raw: &str) -> ServiceResult<SourceType> {
     SourceType::parse(raw)
         .filter(|k| matches!(k, SourceType::Lankong | SourceType::S3))
         .ok_or(ServiceError::Invalid("unsupported connection kind"))
 }
 
-fn validate(kind: SourceType, c: &ConnectionConfig) -> ServiceResult<()> {
+pub(super) fn validate(kind: SourceType, c: &ConnectionConfig) -> ServiceResult<()> {
     match kind {
         SourceType::Lankong if c.api_token.is_empty() => Err(ServiceError::Invalid(
             "lankong connection requires api_token",

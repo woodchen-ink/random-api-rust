@@ -18,6 +18,25 @@ export interface DataSource {
   urlCount: number | null
 }
 
+/** 列表型数据源最近一次拉取的进度; running 为 false 时 urlCount / error 二选一 */
+export interface SyncProgress {
+  sourceId: number
+  running: boolean
+  startedAt: string | null
+  finishedAt: string | null
+  /** 兰空当前相册 ID 与序号 (从 1 开始); S3 / 手动为空 */
+  group: string
+  groupIndex: number
+  groupCount: number
+  /** 当前分组已完成页数与总页数; 总页数未知 (S3) 为 0 */
+  page: number
+  pageCount: number
+  collected: number
+  retryAt: string | null
+  urlCount: number | null
+  error: string
+}
+
 export interface Endpoint {
   id: number
   name: string
@@ -122,6 +141,14 @@ export interface ConnectionConfig {
   usePathStyle: boolean
   removeBucket: boolean
   customDomain: string
+}
+
+/** 数据源表单可勾选的候选: 兰空相册 (id 为相册 ID) 或 S3 目录 (id 为完整路径) */
+export interface BrowseItem {
+  id: string
+  name: string
+  /** 兰空相册图片数 */
+  count?: number
 }
 
 export interface Connection {

@@ -9,7 +9,7 @@ use std::time::Duration;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::Utc;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -186,7 +186,7 @@ impl Auth {
 
     fn mac(&self) -> Hmac<Sha256> {
         // 32 字节密钥对 HMAC-SHA256 恒合法
-        <Hmac<Sha256> as Mac>::new_from_slice(&self.key)
+        <Hmac<Sha256> as KeyInit>::new_from_slice(&self.key)
             .unwrap_or_else(|_| unreachable!("hmac accepts any key length"))
     }
 

@@ -4,7 +4,7 @@ use axum::extract::Request;
 use axum::http::HeaderValue;
 use axum::middleware::Next;
 use axum::response::Response;
-use rand::Rng;
+use rand::RngExt;
 use tracing::Instrument;
 
 pub async fn trace(req: Request, next: Next) -> Response {

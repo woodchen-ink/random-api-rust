@@ -82,10 +82,12 @@ async fn purge_soft_deleted(pool: &SqlitePool) -> Result<(), sqlx::Error> {
         "blocked_domains",
     ] {
         // table 来自固定列表, 不存在注入
-        let n = sqlx::query(&format!("DELETE FROM {table} WHERE deleted_at IS NOT NULL"))
-            .execute(pool)
-            .await?
-            .rows_affected();
+        let n = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "DELETE FROM {table} WHERE deleted_at IS NOT NULL"
+        )))
+        .execute(pool)
+        .await?
+        .rows_affected();
         if n > 0 {
             tracing::info!(table, rows = n, "purged soft-deleted rows");
         }

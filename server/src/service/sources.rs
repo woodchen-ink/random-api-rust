@@ -86,20 +86,22 @@ pub async fn list_for_endpoint(
     s: &Services,
     endpoint_id: i64,
 ) -> ServiceResult<Vec<DataSourceRow>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "{SELECT} WHERE endpoint_id = ? AND deleted_at IS NULL ORDER BY created_at DESC"
-    ))
+    )))
     .bind(endpoint_id)
     .fetch_all(&s.db)
     .await?)
 }
 
 pub async fn get(s: &Services, id: i64) -> ServiceResult<DataSourceRow> {
-    sqlx::query_as(&format!("{SELECT} WHERE id = ? AND deleted_at IS NULL"))
-        .bind(id)
-        .fetch_optional(&s.db)
-        .await?
-        .ok_or(ServiceError::NotFound("data source not found"))
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{SELECT} WHERE id = ? AND deleted_at IS NULL"
+    )))
+    .bind(id)
+    .fetch_optional(&s.db)
+    .await?
+    .ok_or(ServiceError::NotFound("data source not found"))
 }
 
 pub async fn create(

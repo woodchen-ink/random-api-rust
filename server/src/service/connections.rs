@@ -305,9 +305,10 @@ async fn usage(s: &Services) -> Result<HashMap<i64, i64>, sqlx::Error> {
 }
 
 pub async fn list(s: &Services) -> ServiceResult<Vec<ConnectionWithUsage>> {
-    let rows: Vec<ConnectionRow> = sqlx::query_as(&format!("{SELECT} ORDER BY kind, name"))
-        .fetch_all(&s.db)
-        .await?;
+    let rows: Vec<ConnectionRow> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!("{SELECT} ORDER BY kind, name")))
+            .fetch_all(&s.db)
+            .await?;
     let used = usage(s).await?;
     Ok(rows
         .into_iter()
@@ -319,7 +320,7 @@ pub async fn list(s: &Services) -> ServiceResult<Vec<ConnectionWithUsage>> {
 }
 
 pub async fn get(s: &Services, id: i64) -> ServiceResult<ConnectionRow> {
-    sqlx::query_as(&format!("{SELECT} WHERE id = ?"))
+    sqlx::query_as(sqlx::AssertSqlSafe(format!("{SELECT} WHERE id = ?")))
         .bind(id)
         .fetch_optional(&s.db)
         .await?

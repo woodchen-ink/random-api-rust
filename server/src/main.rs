@@ -2,7 +2,7 @@ use std::net::SocketAddr;
 
 use anyhow::Context;
 use random_api::{app, config::Config};
-use rust_web_utils::timex;
+use rust_web_utils::{bootutil, timex};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -17,6 +17,8 @@ async fn main() -> anyhow::Result<()> {
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info,sqlx=warn")),
         )
         .init();
+    // 句柄软上限 / panic 日志 / rustls 加密后端
+    bootutil::Boot::new().apply();
     timex::must_init(&cfg.timezone);
 
     let listen = cfg.listen;

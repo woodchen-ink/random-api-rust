@@ -1735,6 +1735,7 @@ dependencies = [
  "httpdate",
  "percent-encoding",
  "rlimit",
+ "rustls",
  "serde",
  "serde_json",
  "subtle",
